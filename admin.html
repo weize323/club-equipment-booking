@@ -1891,18 +1891,28 @@ async function removeRecEq(eqId){
 function renderRecEqAdd(){
   const r=records.find(x=>x.id===editRecId);if(!r)return;
   const search=(document.getElementById('rec-eq-search').value||'').toLowerCase();
-  const existing=new Set((r.equipment||[]).map(e=>e.id));
-  const items=equipment.filter(e=>!existing.has(e.id)&&e.eqStatus!=='disabled'&&e.eqStatus!=='lost'&&(!search||e.name.toLowerCase().includes(search)));
+  // 本單已借過的器材如果還有剩（例如同款記憶卡不只一張），仍然可以再加（數量會累加到同一列）。
+  const existingMap=new Map((r.equipment||[]).map(e=>[e.id,e]));
+  const items=equipment.filter(e=>{
+    if(e.eqStatus==='disabled'||e.eqStatus==='lost')return false;
+    if(search&&!e.name.toLowerCase().includes(search))return false;
+    const ex=existingMap.get(e.id);
+    if(!ex)return true;
+    return getAvail(e.id,r.start,r.end,r.id)-ex.qty>0;
+  });
   document.getElementById('rec-eq-add-list').innerHTML=items.map(e=>{
     const usableQty=(e.usableQty!=null?e.usableQty:e.qty);
-    const avail=getAvail(e.id,r.start,r.end,r.id);
+    const ex=existingMap.get(e.id);
+    const exQty=ex?ex.qty:0;
+    const avail=Math.max(0,getAvail(e.id,r.start,r.end,r.id)-exQty);
     const hasCards=(e.cards||[]).length>0;
     const busyCards=getBusyCards(e.id,r.start,r.end,r.id);
-    // Only status==='available' cards are selectable, and must not be time-busy
-    const selectableCards=(e.cards||[]).filter(c=>c.status==='available'&&!busyCards.has(c.number));
+    const ownCards=new Set((ex&&ex.assignedCards||[]).filter(Boolean));
+    // Only status==='available' cards are selectable, and must not be time-busy or already on this record
+    const selectableCards=(e.cards||[]).filter(c=>c.status==='available'&&!busyCards.has(c.number)&&!ownCards.has(c.number));
     return`<div class="eq-item">
       <div>
-        <div class="eq-name" style="font-size:12px">${e.name}</div>
+        <div class="eq-name" style="font-size:12px">${e.name}${ex?` <span style="color:#2e7d32;font-size:11px">（本單已借 ${exQty}，可再加）</span>`:''}</div>
         <div class="eq-count">${e.type}・可借 ${avail}（${e.qty}/${usableQty}）</div>
       </div>
       <div style="display:flex;align-items:center;gap:5px">
@@ -1924,7 +1934,10 @@ async function addRecEq(eqId){
   const assignedCards=cardEl&&cardEl.value?[cardEl.value]:[];
   const newEquipment=(r.equipment||[]).map(x=>({...x}));
   const exist=newEquipment.find(x=>x.id===eqId);
-  if(exist)exist.qty+=qty;else newEquipment.push({id:eqId,qty,name:e.name,assignedCards});
+  if(exist){
+    exist.qty+=qty;
+    if(assignedCards.length)exist.assignedCards=[...(exist.assignedCards||[]).filter(Boolean),...assignedCards];
+  }else newEquipment.push({id:eqId,qty,name:e.name,assignedCards});
   try{
     const d=await api(`/api/admin/records/${editRecId}/equipment`,{method:'PATCH',body:JSON.stringify({equipment:newEquipment})});
     const idx=records.findIndex(x=>x.id===editRecId);
