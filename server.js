@@ -1277,7 +1277,9 @@ const server=http.createServer(async(req,res)=>{
       const sid=db.semesters.some(x=>x.id===b.semester)?b.semester:db.currentSemester;
       const cur=new Set(mem.semesters||[]);
       if(b.active)cur.add(sid);else cur.delete(sid);
+      const was=(mem.semesters||[]).includes(sid);
       mem.semesters=[...cur];
+      if(was!==!!b.active)mem.leaveLog=[...(mem.leaveLog||[]),{type:b.active?'rejoin':'leave',semester:sid,at:new Date().toISOString()}];
       writeDB(db);
       return json(res,200,{ok:true,member:mem});
     }

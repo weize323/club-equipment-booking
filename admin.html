@@ -411,6 +411,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
       <select id="mem-semester" onchange="setSemView('memSemester',this.value)" title="學期" style="width:auto;padding:6px 9px;border:1px solid #d1d5db;border-radius:7px;font-size:12px;outline:none;font-family:inherit"></select>
       <button type="button" class="btn btn-sm" onclick="openImportModal()">📥 匯入社員（Excel）</button>
       <button type="button" class="btn btn-sm" onclick="openSemesterModal()">🗓 學期管理</button>
+      <button type="button" class="btn btn-sm" onclick="openLeaveHistory()">📋 退出紀錄</button>
       <button type="button" class="btn btn-sm" onclick="toggleMemberColPanel()">⚙️ 顯示欄位</button></div>
     </div>
     <div id="member-col-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid #f0f0f0"></div>
@@ -754,6 +755,15 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
       <button class="btn btn-primary" onclick="startNewSemester()">開始新學期</button>
     </div>
     <div class="modal-footer"><button class="btn" onclick="closeModal('modal-semester')">關閉</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-leave">
+  <div class="modal" style="width:640px">
+    <h3>📋 社員退出紀錄</h3>
+    <p class="text-muted" style="font-size:12px;margin-bottom:8px">曾在某學期名單、之後學期不在名單的社員都會列在這裡；退出後資料與累積場次都保留，可按「加回」。</p>
+    <input type="text" id="lv-search" placeholder="搜尋姓名／學號" oninput="renderLeaveHistory()" style="margin-bottom:6px">
+    <div id="lv-body" style="max-height:380px;overflow:auto"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('modal-leave')">關閉</button></div>
   </div>
 </div>
 <div class="modal-bg" id="modal-import">
@@ -1179,6 +1189,39 @@ function memInView(m,view){
   if(view==='all')return true;
   if(view==='left')return !ms.includes(currentSemester);
   return ms.includes(semKey(view));
+}
+// 退出紀錄：由各學期名單推算（上一學期在、這學期不在＝退出），並附上按鈕操作的實際時間
+function leaveEvents(){
+  const out=[];
+  members.forEach(m=>{
+    const ms=m.semesters||[];
+    const log=m.leaveLog||[];
+    for(let i=1;i<semesters.length;i++){
+      const prev=semesters[i-1],s=semesters[i];
+      if(ms.includes(prev.id)&&!ms.includes(s.id)){
+        const lg=log.filter(l=>l.type==='leave'&&l.semester===s.id).pop();
+        out.push({m,from:prev.id,sem:s.id,at:lg?lg.at:s.startedAt,rejoined:false});
+      }
+    }
+    // 目前學期內按「退出」但資料仍在名單（理論上不會發生）與「加回」記錄略過
+    const lastLeaveInCur=log.filter(l=>l.semester===currentSemester).pop();
+    if(!ms.includes(currentSemester)&&ms.length&&semesters.length===1){
+      out.push({m,from:semesters[0].id,sem:currentSemester,at:lastLeaveInCur?lastLeaveInCur.at:null,rejoined:false});
+    }
+  });
+  return out.sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
+}
+function openLeaveHistory(){document.getElementById('lv-search').value='';renderLeaveHistory();openModal('modal-leave');}
+function renderLeaveHistory(){
+  const q=(document.getElementById('lv-search').value||'').toLowerCase();
+  const gone=members.filter(m=>(m.semesters||[]).length&&!(m.semesters||[]).includes(currentSemester));
+  const evs=leaveEvents();
+  const rows=gone.filter(m=>!q||m.name.toLowerCase().includes(q)||String(m.sid||'').toLowerCase().includes(q)).map(m=>{
+    const ev=evs.filter(e=>e.m.id===m.id)[0];
+    const att=(m.semesters||[]).map(id=>semName(id)).join('、');
+    return `<tr><td>${escHtml(m.name)}</td><td>${escHtml(m.sid||'—')}</td><td>${escHtml(att)}</td><td>${ev?escHtml(semName(ev.sem))+'起不在名單':'本學期退出'}${ev&&ev.at?'<br><span class="text-muted" style="font-size:11px">'+fmtCreated(ev.at)+'</span>':''}</td><td>已累積 ${m.taskCount||0} 場</td><td><button class="btn btn-sm btn-success" onclick="toggleMemberSemester('${m.id}',true).then(renderLeaveHistory)">加回</button></td></tr>`;
+  }).join('');
+  document.getElementById('lv-body').innerHTML=rows?`<table><thead><tr><th>姓名</th><th>學號</th><th>待過的學期</th><th>退出時間</th><th>累積</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<div style="text-align:center;padding:24px;color:#9ca3af">目前沒有退出的社員</div>';
 }
 function openSemesterModal(){
   renderSemesterModal();openModal('modal-semester');
