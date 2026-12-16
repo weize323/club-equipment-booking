@@ -140,6 +140,14 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 .rec-toolbar .rt-check{font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;color:#4b5563}
 .rec-toolbar .rt-check input{width:auto}
 .mem-actions{display:flex;gap:5px;align-items:center;flex-wrap:nowrap;white-space:nowrap}
+body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 14px}
+.ui-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:10px}
+.ui-card>summary{cursor:pointer;padding:12px 14px;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.ui-card>summary::-webkit-details-marker{display:none}.ui-card>summary small{font-weight:400;color:#9ca3af;font-size:12px}
+.ui-card .ui-in{padding:2px 14px 14px;border-top:1px solid #f1f5f9}
+.ui-row{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed #f1f5f9}
+.ui-row input[type=text]{padding:5px 8px;font-size:13px}.ui-row .ic{width:54px;flex:0 0 54px;text-align:center}.ui-row .lb{flex:1;min-width:90px}
+.ui-row label{margin:0;font-size:12px;color:#4b5563;display:flex;gap:4px;align-items:center;white-space:nowrap}.ui-row label input{width:auto}
 /* 器材教學頁 */
 .gd-link{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
 .gd-link input{flex:1;min-width:200px;padding:5px 9px;font-size:12px;background:#f9fafb}
@@ -311,14 +319,14 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 
 <div id="nav">
   <div class="logo">🎬 器材借用</div>
-  <button class="nav-btn active" onclick="showPage('borrow')">新增借用</button>
-  <button class="nav-btn" onclick="showPage('records')">借用紀錄</button>
-  <button class="nav-btn" onclick="showPage('members')">社員管理</button>
-  <button class="nav-btn" onclick="showPage('equipment')">器材管理</button>
-  <button class="nav-btn" onclick="showPage('stats')">統計</button>
-  <button class="nav-btn" onclick="showPage('feedback')">回饋<span id="fb-badge" style="display:none;background:#ef4444;color:#fff;border-radius:9px;font-size:10px;padding:0 6px;margin-left:4px"></span></button>
-  <button class="nav-btn" onclick="showPage('guide')">教學</button>
-  <button class="nav-btn" onclick="showPage('settings')">設定</button>
+  <button class="nav-btn active" data-page="borrow" onclick="showPage('borrow')"><span class="nav-lbl">新增借用</span></button>
+  <button class="nav-btn" data-page="records" onclick="showPage('records')"><span class="nav-lbl">借用紀錄</span></button>
+  <button class="nav-btn" data-page="members" onclick="showPage('members')"><span class="nav-lbl">社員管理</span></button>
+  <button class="nav-btn" data-page="equipment" onclick="showPage('equipment')"><span class="nav-lbl">器材管理</span></button>
+  <button class="nav-btn" data-page="stats" onclick="showPage('stats')"><span class="nav-lbl">統計</span></button>
+  <button class="nav-btn" data-page="feedback" onclick="showPage('feedback')"><span class="nav-lbl">回饋</span><span id="fb-badge" style="display:none;background:#ef4444;color:#fff;border-radius:9px;font-size:10px;padding:0 6px;margin-left:4px"></span></button>
+  <button class="nav-btn" data-page="guide" onclick="showPage('guide')"><span class="nav-lbl">教學</span></button>
+  <button class="nav-btn" data-page="settings" onclick="showPage('settings')"><span class="nav-lbl">設定</span><span class="nav-warn" style="display:none;color:#ef4444;margin-left:4px">●</span></button>
   <span id="admin-badge">管理員</span><button class="nav-btn" onclick="adminLogout()" style="color:#f87171;margin-left:8px">登出</button>
 </div>
 
@@ -661,7 +669,9 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
     <div class="tab" onclick="switchTab('email',this)">Email 設定</div>
     <div class="tab" onclick="switchTab('data',this)">資料管理</div>
     <div class="tab" onclick="switchTab('storage',this)">💾 儲存空間</div>
+    <div class="tab" onclick="switchTab('ui',this)">🎛 介面</div>
   </div>
+  <div id="setting-ui" style="display:none"><div id="ui-settings-box" style="max-width:760px"></div></div>
   <div id="setting-pw">
     <div class="card" style="max-width:380px">
       <div class="card-title">修改管理員密碼</div>
@@ -1661,8 +1671,8 @@ async function loadStorage(){
     html+='<p class="text-muted" style="font-size:11px;margin-top:10px">備註：Volume 容量是你在 Northflank 設定的大小，可在 Northflank 後台擴充。</p>';
     el.innerHTML=html;
     const warn=v&&v.total&&v.used/v.total>=0.8;
-    const sb=document.querySelectorAll('.nav-btn')[7];
-    if(sb)sb.innerHTML=warn?'設定 <span style="color:#ef4444">●</span>':'設定';
+    const sw=document.querySelector('.nav-btn[data-page="settings"] .nav-warn');
+    if(sw)sw.style.display=warn?'inline':'none';
   }catch(e){el.innerHTML='<div style="color:#b91c1c">讀取失敗：'+escHtml(e.message)+'</div>';}
 }
 function gEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
@@ -1900,7 +1910,7 @@ async function loadAdminState(){
   records=d.records||[];members=d.members||[];equipment=d.equipment||[];
   emailSettings=d.emailSettings||{};placeholders=d.placeholders||{};
   locations=d.locations||[];catOrder=d.catOrder||[];categories=d.categories||[];eqTypes=d.eqTypes||[];redeemThreshold=d.redeemThreshold||3;uiPrefs=d.uiPrefs||{};semesters=d.semesters||[];currentSemester=d.currentSemester||'';
-  renderSemesterSelects();
+  renderSemesterSelects();applyUiPrefs();
   initFbBadge();loadStorage().catch(()=>{});
   refreshMemberDatalist();
   renderCatDropdowns();renderEqTypeOptions();renderEqTypeTabs();
@@ -1912,12 +1922,79 @@ function initPage(){
 }
 
 // ═══ NAV ═══
+// ═══ 介面自訂：上方選單、頁面標題、表格欄位、密度（全部存在 uiPrefs，只影響畫面顯示，不動任何資料）═══
+const UI_PAGES=[['borrow','新增借用'],['records','借用紀錄'],['members','社員管理'],['equipment','器材管理'],['stats','統計'],['feedback','回饋'],['guide','教學'],['settings','設定']];
+const UI_TITLES={borrow:'新增借用申請',records:'借用紀錄',members:'社員管理',equipment:'器材管理',stats:'器材借用統計',feedback:'使用者回饋',guide:'器材教學',settings:'系統設定'};
+const EQ_COLS=[[3,'分類'],[4,'狀態'],[5,'位置'],[6,'財產權'],[7,'數量/可用'],[8,'可借類別'],[9,'備註']];
+let _startApplied=false,_uiTimer=null;
+function uiNav(){const n=uiPrefs.nav||{};return{order:Array.isArray(n.order)?n.order:[],hidden:Array.isArray(n.hidden)?n.hidden:[],labels:n.labels||{},icons:n.icons||{}};}
+function uiNavOrder(){const o=uiNav().order.filter(k=>UI_PAGES.some(p=>p[0]===k));UI_PAGES.forEach(p=>{if(!o.includes(p[0]))o.push(p[0]);});return [...new Set(o)];}
+function applyUiPrefs(){
+  const n=uiNav();
+  const first=document.querySelector('.nav-btn[data-page]');
+  if(first){
+    const badge=document.getElementById('admin-badge');
+    uiNavOrder().forEach(k=>{const b=document.querySelector('.nav-btn[data-page="'+k+'"]');if(b)first.parentElement.insertBefore(b,badge);});
+    UI_PAGES.forEach(([k,def])=>{
+      const b=document.querySelector('.nav-btn[data-page="'+k+'"]');if(!b)return;
+      const l=b.querySelector('.nav-lbl');if(l)l.textContent=((n.icons[k]||'')?n.icons[k]+' ':'')+(n.labels[k]||def);
+      b.style.display=(k!=='settings'&&n.hidden.includes(k))?'none':'';
+    });
+  }
+  const pt=uiPrefs.pageTitles||{},ps=uiPrefs.pageSubs||{};
+  UI_PAGES.forEach(([k])=>{
+    const h=document.querySelector('#page-'+k+' .section-header h2');if(!h)return;
+    h.textContent=pt[k]||UI_TITLES[k];
+    let box=h.parentElement;
+    if(box.classList.contains('section-header')){const w=document.createElement('div');box.insertBefore(w,h);w.appendChild(h);box=w;}
+    let sub=box.querySelector('.page-sub');
+    if(ps[k]){if(!sub){sub=document.createElement('div');sub.className='page-sub text-muted';sub.style.cssText='font-size:12px;margin-top:2px';h.insertAdjacentElement('afterend',sub);}sub.textContent=ps[k];}
+    else if(sub)sub.remove();
+  });
+  document.body.classList.toggle('compact',uiPrefs.density==='compact');
+  let st=document.getElementById('ui-dyn');if(!st){st=document.createElement('style');st.id='ui-dyn';document.head.appendChild(st);}
+  const hc=(Array.isArray(uiPrefs.eqHiddenCols)?uiPrefs.eqHiddenCols:[]).filter(i=>EQ_COLS.some(c=>c[0]===i));
+  st.textContent=hc.map(i=>`#page-equipment thead th:nth-child(${i}){display:none}#eq-all-body tr:not(.cat-drag-row) td:nth-child(${i}){display:none}`).join('');
+  if(!_startApplied){_startApplied=true;const sp=uiPrefs.startPage;if(sp&&sp!=='borrow'&&document.getElementById('page-'+sp))setTimeout(()=>showPage(sp),0);}
+}
+function saveUiPrefsSoon(){clearTimeout(_uiTimer);_uiTimer=setTimeout(async()=>{try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存介面設定失敗：'+e.message);}},500);}
+function uiSet(fn){fn();applyUiPrefs();saveUiPrefsSoon();}
+function uiNavEdit(k,field,v){uiSet(()=>{const n=uiNav();if(field==='hidden'){n.hidden=n.hidden.filter(x=>x!==k);if(v)n.hidden.push(k);}else{n[field][k]=String(v).trim().slice(0,field==='icons'?4:12);if(!n[field][k])delete n[field][k];}n.order=uiNavOrder();uiPrefs.nav=n;});}
+function uiNavMove(k,d){const o=uiNavOrder(),i=o.indexOf(k),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];uiSet(()=>{const n=uiNav();n.order=o;uiPrefs.nav=n;});renderUiSettings();}
+function uiNavReset(){if(!confirm('把上方選單的名稱、圖示、順序、隱藏全部還原成預設？'))return;uiSet(()=>{delete uiPrefs.nav;});renderUiSettings();}
+function uiTitleEdit(k,field,v){uiSet(()=>{const key=field==='t'?'pageTitles':'pageSubs';const o=uiPrefs[key]||{};v=String(v).trim().slice(0,field==='t'?30:80);if(v)o[k]=v;else delete o[k];uiPrefs[key]=o;});}
+function uiEqCol(i,show){uiSet(()=>{const hc=(uiPrefs.eqHiddenCols||[]).filter(x=>x!==i);if(!show)hc.push(i);uiPrefs.eqHiddenCols=hc;});}
+function uiPlain(key,v){uiSet(()=>{uiPrefs[key]=v;});}
+function renderUiSettings(){
+  const box=document.getElementById('ui-settings-box');if(!box)return;
+  const n=uiNav(),pt=uiPrefs.pageTitles||{},ps=uiPrefs.pageSubs||{},hc=uiPrefs.eqHiddenCols||[];
+  const def=Object.fromEntries(UI_PAGES);
+  box.innerHTML=`
+  <details class="ui-card" open><summary>上方選單<small>改名稱、圖示、順序，或隱藏不用的分頁</small></summary><div class="ui-in">
+    ${uiNavOrder().map((k,i,arr)=>`<div class="ui-row">
+      <button type="button" class="btn btn-sm" ${i?'':'disabled'} onclick="uiNavMove('${k}',-1)">↑</button><button type="button" class="btn btn-sm" ${i<arr.length-1?'':'disabled'} onclick="uiNavMove('${k}',1)">↓</button>
+      <input type="text" class="ic" maxlength="4" placeholder="圖示" value="${escHtml(n.icons[k]||'')}" onchange="uiNavEdit('${k}','icons',this.value)">
+      <input type="text" class="lb" maxlength="12" placeholder="${def[k]}" value="${escHtml(n.labels[k]||'')}" onchange="uiNavEdit('${k}','labels',this.value)">
+      <label title="${k==='settings'?'設定頁一定要保留，才不會把自己鎖在外面':''}"><input type="checkbox" ${n.hidden.includes(k)&&k!=='settings'?'':'checked'} ${k==='settings'?'disabled':''} onchange="uiNavEdit('${k}','hidden',!this.checked)"> 顯示</label></div>`).join('')}
+    <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap"><span style="font-size:12px;color:#6b7280">登入後先顯示：</span>
+      <select style="width:auto" onchange="uiPlain('startPage',this.value)">${UI_PAGES.map(([k])=>`<option value="${k}" ${(uiPrefs.startPage||'borrow')===k?'selected':''}>${escHtml(n.labels[k]||def[k])}</option>`).join('')}</select>
+      <button type="button" class="btn btn-sm" style="margin-left:auto" onclick="uiNavReset()">↺ 還原預設</button></div>
+    <div class="text-muted" style="font-size:11px;margin-top:6px">名稱留空就用預設名稱；隱藏只是不顯示按鈕，資料不會消失。</div></div></details>
+  <details class="ui-card"><summary>各頁標題與說明文字<small>頁面最上方的大標題和下面一行小字</small></summary><div class="ui-in">
+    ${UI_PAGES.map(([k])=>`<div class="ui-row"><span style="flex:0 0 74px;font-size:12px;color:#6b7280">${escHtml(n.labels[k]||def[k])}</span>
+      <input type="text" class="lb" maxlength="30" placeholder="${UI_TITLES[k]}" value="${escHtml(pt[k]||'')}" onchange="uiTitleEdit('${k}','t',this.value)">
+      <input type="text" style="flex:2;min-width:120px" maxlength="80" placeholder="說明小字（可留空）" value="${escHtml(ps[k]||'')}" onchange="uiTitleEdit('${k}','s',this.value)"></div>`).join('')}</div></details>
+  <details class="ui-card"><summary>器材管理表格<small>選擇要顯示哪些欄位</small></summary><div class="ui-in">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;padding-top:8px;font-size:13px">${EQ_COLS.map(([i,l])=>`<label style="display:flex;gap:5px;align-items:center;font-weight:400;margin:0"><input type="checkbox" style="width:auto" ${hc.includes(i)?'':'checked'} onchange="uiEqCol(${i},this.checked)"> ${l}</label>`).join('')}</div>
+    <div class="text-muted" style="font-size:11px;margin-top:6px">名稱與操作欄固定顯示。社員管理的欄位請在該頁的「⚙️ 更多 → 顯示欄位」調整。</div></div></details>
+  <details class="ui-card"><summary>版面密度<small>表格與卡片的鬆緊</small></summary><div class="ui-in" style="padding-top:10px">
+    <select style="width:auto" onchange="uiPlain('density',this.value)"><option value="normal" ${uiPrefs.density==='compact'?'':'selected'}>標準</option><option value="compact" ${uiPrefs.density==='compact'?'selected':''}>緊湊（一頁看到更多列）</option></select></div></details>`;
+}
 function showPage(p){
   document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
   document.getElementById('page-'+p).classList.add('active');
-  const idx=['borrow','records','members','equipment','stats','feedback','guide','settings'].indexOf(p);
-  if(idx>=0)document.querySelectorAll('.nav-btn')[idx].classList.add('active');
+  const nb=document.querySelector('.nav-btn[data-page="'+p+'"]');if(nb)nb.classList.add('active');
   if(p==='records')renderRecords();
   if(p==='members')renderMembers();
   if(p==='feedback')loadFeedback();
@@ -3605,8 +3682,9 @@ function renderStats(){
 
 // ═══ SETTINGS ═══
 function switchTab(tab,btn){
-  ['pw','location','placeholder','email','data','storage'].forEach(t=>document.getElementById('setting-'+t).style.display=t===tab?'block':'none');
+  ['pw','location','placeholder','email','data','storage','ui'].forEach(t=>document.getElementById('setting-'+t).style.display=t===tab?'block':'none');
   if(tab==='storage')loadStorage();
+  if(tab==='ui')renderUiSettings();
   document.querySelectorAll('#page-settings .tab').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
 }
