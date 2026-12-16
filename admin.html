@@ -893,6 +893,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
     <h3>📥 匯入社員（Excel／CSV）</h3>
     <p class="text-muted" style="font-size:12px;margin-bottom:8px">可直接用新生填的表單回覆（Google 表單可下載成 .xlsx／.csv）。第一列要是欄位標題。以「學號」比對：新人會新增、原有社員只會加入本學期，不會覆蓋已有資料。</p>
     <input type="file" id="imp-file" accept=".xlsx,.xls,.csv" onchange="onImportFile(this)">
+    <div id="imp-sheet-box" style="display:none;margin-top:10px"><label>檔案有多個分頁，請選擇要匯入的<strong>一個</strong>分頁</label><select id="imp-sheet" onchange="onImportSheetChange()"></select><div class="text-muted" style="font-size:11px;margin-top:3px">一次只會匯入選中的這個分頁；要匯入其他分頁請再匯入一次。</div></div>
     <div id="imp-map" style="display:none;margin-top:10px">
       <div style="font-size:12px;font-weight:600;margin-bottom:4px">對應欄位（已自動猜測，可自行調整）</div>
       <div id="imp-map-fields" class="inline-form" style="flex-wrap:wrap"></div>
@@ -1401,19 +1402,46 @@ function openImportModal(){
   _impRows=[];_impHeaders=[];
   document.getElementById('imp-file').value='';
   document.getElementById('imp-map').style.display='none';
+  document.getElementById('imp-sheet-box').style.display='none';_impWb=null;
   document.getElementById('imp-result').innerHTML='';
   document.getElementById('imp-go').style.display='none';
   openModal('modal-import');
+}
+let _impWb=null;
+function impSheetScore(ws){
+  const aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,range:0});
+  const hdr=(aoa[0]||[]).map(h=>String(h).trim());
+  const hits=IMP_FIELDS.filter(([k,l,re])=>hdr.some(h=>re.test(h))).length;
+  return {hits,rows:Math.max(0,aoa.length-1)};
 }
 async function onImportFile(inp){
   const f=inp.files[0];if(!f)return;
   try{
     if(!window.XLSX){alert('Excel 讀取元件還沒載入，請稍候再試（需要網路連線）');return;}
     const buf=await f.arrayBuffer();
-    const wb=XLSX.read(buf,{type:'array'});
-    const ws=wb.Sheets[wb.SheetNames[0]];
+    _impWb=XLSX.read(buf,{type:'array'});
+    // 檔案有多個分頁時：讓使用者選「只匯入哪一個」。預設選欄位最符合（姓名／學號…）的分頁，同分取最後一個（通常最新）
+    const names=_impWb.SheetNames;
+    let best=0,bestScore=-1;
+    names.forEach((n,i)=>{const s=impSheetScore(_impWb.Sheets[n]);const sc=s.hits*1000+(s.rows>0?1:0);if(sc>=bestScore){bestScore=sc;best=i;}});
+    const box=document.getElementById('imp-sheet-box');
+    if(names.length>1){
+      box.style.display='block';
+      document.getElementById('imp-sheet').innerHTML=names.map((n,i)=>{const s=impSheetScore(_impWb.Sheets[n]);return `<option value="${i}" ${i===best?'selected':''}>${escHtml(n)}（${s.rows} 列）</option>`;}).join('');
+    }else box.style.display='none';
+    loadImportSheet(best);
+  }catch(e){alert('讀取檔案失敗：'+e.message);}
+}
+function onImportSheetChange(){loadImportSheet(parseInt(document.getElementById('imp-sheet').value,10));}
+function loadImportSheet(idx){
+  try{
+    const ws=_impWb.Sheets[_impWb.SheetNames[idx]];
     const aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
-    if(aoa.length<2){alert('檔案裡沒有資料列（第一列需要是欄位標題）');return;}
+    if(aoa.length<2){
+      _impRows=[];_impHeaders=[];
+      document.getElementById('imp-map').style.display='none';document.getElementById('imp-go').style.display='none';
+      document.getElementById('imp-result').innerHTML='<div class="text-muted" style="margin-top:8px">這個分頁沒有資料列（第一列需要是欄位標題），請換一個分頁</div>';return;
+    }
     _impHeaders=aoa[0].map(h=>String(h).trim());
     _impRows=aoa.slice(1).filter(r=>r.some(c=>String(c).trim()));
     document.getElementById('imp-map').style.display='block';
@@ -1422,7 +1450,7 @@ async function onImportFile(inp){
       return `<div><label>${label}${k==='name'?' *':''}</label><select id="imp-col-${k}" onchange="previewImport()"><option value="-1">（不匯入）</option>${_impHeaders.map((h,i)=>`<option value="${i}" ${i===guess?'selected':''}>${escHtml(h||'欄'+(i+1))}</option>`).join('')}</select></div>`;
     }).join('');
     previewImport();
-  }catch(e){alert('讀取檔案失敗：'+e.message);}
+  }catch(e){alert('讀取分頁失敗：'+e.message);}
 }
 function importMappedRows(){
   const col=k=>parseInt(document.getElementById('imp-col-'+k).value,10);
