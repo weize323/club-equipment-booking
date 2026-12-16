@@ -173,34 +173,48 @@ function defaultGuide(){
   const mk=(id,title,category,summary,secs)=>({id,title,category,summary,published:false,order:0,updatedAt:null,sections:secs.map(([heading,body])=>({heading,body}))});
   const arts=[
     mk('g_cam','相機（微單／單眼）基本使用','相機','拍照與錄影最常用的器材，這份是通用入門，請依社內實際機型補充。',[
-      ['基本介紹','## 認識相機\n- **機身**：負責感光與處理影像\n- **鏡頭**：決定視角與進光量，不同接環（卡口）不能亂搭\n- **記憶卡**：影片請使用速度夠快的卡，並先在相機內格式化\n- **電池**：外出前務必充飽，並多帶備用電池'],
-      ['如何使用','1. 關機狀態下裝上鏡頭：對準記號、轉到「喀」一聲\n2. 放入電池與記憶卡，開機\n3. 設定畫質與影格率（例：1080p / 30fps）\n4. 曝光三要素：**光圈**（進光量與景深）、**快門**（動態與亮度）、**ISO**（感光度，越高雜訊越多）\n5. 錄影時快門通常設為影格率的兩倍分之一（30fps → 1/60）\n> 不確定時先用自動模式，熟悉後再改手動。'],
+      ['基本介紹','![相機各部位名稱](/guide-img/camera-parts.svg)\n## 認識相機\n- **機身**：負責感光與處理影像\n- **鏡頭**：決定視角與進光量，不同接環（卡口）不能亂搭\n- **記憶卡**：影片請使用速度夠快的卡，並先在相機內格式化\n- **電池**：外出前務必充飽，並多帶備用電池'],
+      ['如何使用','![曝光三要素](/guide-img/exposure-triangle.svg)\n1. 關機狀態下裝上鏡頭：對準記號、轉到「喀」一聲\n2. 放入電池與記憶卡，開機\n3. 設定畫質與影格率（例：1080p / 30fps）\n4. 曝光三要素：**光圈**（進光量與景深）、**快門**（動態與亮度）、**ISO**（感光度，越高雜訊越多）\n5. 錄影時快門通常設為影格率的兩倍分之一（30fps → 1/60）\n> 不確定時先用自動模式，熟悉後再改手動。'],
       ['維護與保養','- 換鏡頭時機身朝下、動作要快，避免灰塵進入感光元件\n- 鏡頭只用吹球與拭鏡布清潔，**不要用衛生紙或衣服擦**\n- 使用後取出電池與記憶卡，裝上前後蓋\n- 淋雨或潮濕後要擦乾、放防潮箱\n- 長時間不用請把電池取出，並定期通電'],
       ['注意事項','> 歸還前請確認：機身、鏡頭、電池、充電器、記憶卡、背帶是否齊全。\n- 不要用手指碰鏡頭或感光元件\n- 有任何損壞或異音，請先回報再歸還']]),
     mk('g_cam2','攝影機（Camcorder）基本使用','攝影機','專為錄影設計的機器，通常有更好的變焦、音訊接口與長時間錄影能力。',[
-      ['基本介紹','## 認識攝影機\n- **變焦環／變焦搖桿**：調整視角\n- **音訊輸入（XLR／3.5mm）**：外接麥克風使用\n- **ND 濾鏡**：戶外太亮時減少進光量\n- **雙卡槽**：可同時或接續錄影，作為備份'],
+      ['基本介紹','![攝影機各部位名稱](/guide-img/camcorder-parts.svg)\n## 認識攝影機\n- **變焦環／變焦搖桿**：調整視角\n- **音訊輸入（XLR／3.5mm）**：外接麥克風使用\n- **ND 濾鏡**：戶外太亮時減少進光量\n- **雙卡槽**：可同時或接續錄影，作為備份'],
       ['如何使用','1. 裝上電池、放入記憶卡，開機\n2. 設定錄影格式與影格率\n3. 白平衡：依光源設定，或用白卡手動校正\n4. 對焦：重要畫面建議手動對焦並放大輔助\n5. 聲音：接上麥克風後，**戴耳機監聽並確認音量表不爆**'],
       ['維護與保養','- 螢幕與鏡頭用拭鏡布輕擦\n- 風扇出風口保持通暢，不要被遮住\n- 使用後關機再拔電池與記憶卡\n- 放回原本的箱子或包包，避免擠壓'],
       ['注意事項','- 搬運時不要提著螢幕或手柄以外的部位\n- 長時間錄影注意機身溫度與電量']]),
     mk('g_switcher','導播機（Switcher）基本使用','導播機','現場直播或多機位拍攝時，用來切換不同攝影機畫面的設備。',[
-      ['基本介紹','## 認識導播機\n- **輸入（Input）**：連接各台攝影機或電腦的畫面\n- **PGM（Program）**：目前正在輸出的畫面\n- **PVW（Preview）**：下一個準備切出的畫面\n- **轉場**：CUT（直切）、MIX／DISSOLVE（溶接）、WIPE（劃接）'],
+      ['基本介紹','![導播機的畫面流程](/guide-img/switcher-flow.svg)\n## 認識導播機\n- **輸入（Input）**：連接各台攝影機或電腦的畫面\n- **PGM（Program）**：目前正在輸出的畫面\n- **PVW（Preview）**：下一個準備切出的畫面\n- **轉場**：CUT（直切）、MIX／DISSOLVE（溶接）、WIPE（劃接）'],
       ['如何使用','1. 先接好所有輸入與輸出線，再開電源\n2. 確認每個輸入都有畫面、解析度與影格率一致\n3. 先把下一個畫面切到 PVW，再按 CUT 或 AUTO 送到 PGM\n4. 需要字幕或圖片時，使用 Key／DSK 疊加\n5. 結束時先停止輸出／錄影，再關機'],
       ['維護與保養','- 按鍵與推桿不要大力敲擊\n- 線材插拔要握接頭，不要拉線\n- 灰塵多時用吹球清潔，勿用液體\n- 收納時蓋上防塵蓋'],
       ['注意事項','> 直播前務必先完整測試一次：畫面、聲音、網路、錄影備份。\n- 輸入的影格率不一致時畫面可能會跳或黑畫面']]),
     mk('g_light','燈光基本使用','燈光','控制光線方向與品質，是影像好看的關鍵。',[
-      ['基本介紹','## 常見燈光\n- **主光**：最主要的光源，決定畫面基調\n- **補光**：減少陰影的對比\n- **輪廓光**：從後方打出邊緣光，讓主體與背景分離\n- **色溫**：暖光（約 3200K）與冷光（約 5600K），同一場景盡量統一'],
+      ['基本介紹','![三點布光](/guide-img/three-point-lighting.svg)\n## 常見燈光\n- **主光**：最主要的光源，決定畫面基調\n- **補光**：減少陰影的對比\n- **輪廓光**：從後方打出邊緣光，讓主體與背景分離\n- **色溫**：暖光（約 3200K）與冷光（約 5600K），同一場景盡量統一'],
       ['如何使用','1. 先架好燈架並確認腳架完全展開、**加上沙袋防倒**\n2. 裝上燈具，鎖緊後再通電\n3. 調整亮度、色溫與角度，必要時加柔光罩或布\n4. 收工時先關燈、等燈具降溫後再收'],
       ['維護與保養','- 燈具發熱，**未降溫前不要觸碰或包起來**\n- 清潔前先斷電\n- 燈架關節定期檢查是否鬆動\n- 收線時順著線的方向纏繞，不要硬折'],
       ['注意事項','> 燈架與電線容易絆倒人，請用膠帶固定走道上的線材。\n- 不要讓燈具離窗簾、紙張等易燃物太近']]),
     mk('g_cable','線材與電源使用','線材','線材是最常被忽略、卻最常出問題的器材。',[
-      ['基本介紹','## 常見線材\n- **HDMI**：傳輸影像與聲音，注意長度與接頭規格\n- **SDI**：專業影像線，傳輸距離長、接頭可鎖固\n- **XLR**：專業麥克風音訊線\n- **電源延長線／變壓器**：注意總功率不要超載'],
+      ['基本介紹','![常見線材接頭](/guide-img/cables.svg)\n## 常見線材\n- **HDMI**：傳輸影像與聲音，注意長度與接頭規格\n- **SDI**：專業影像線，傳輸距離長、接頭可鎖固\n- **XLR**：專業麥克風音訊線\n- **電源延長線／變壓器**：注意總功率不要超載'],
       ['如何使用','1. 先確認接頭規格（HDMI 大／小／Micro）\n2. 先接線、再開電源；拆線時先關電源\n3. 長距離拉線要固定並避開走道\n4. 使用前先檢查接頭有沒有彎曲或鬆動'],
       ['維護與保養','- 插拔時握住**接頭**，不要拉線身\n- 收線用「順纏」或「過一過二」，不要死折\n- 接頭保持乾燥，避免進水或灰塵\n- 壞掉的線請貼標示並回報，不要放回去'],
       ['注意事項','> 歸還前請清點線材數量，並整理好再放回箱子。']])
+    ,mk('g_tripod','腳架（三腳架）基本使用','腳架','穩定畫面的基本器材，正確架設與收納可以避免相機摔落。',[
+      ['基本介紹','![三腳架各部位名稱](/guide-img/tripod-parts.svg)\n## 認識腳架\n- **雲台**：調整相機方向。錄影建議使用**油壓雲台**，轉動更平順\n- **快拆板**：先鎖在相機底部，再卡進雲台\n- **腳管與鎖扣**：決定高度，鬆開鎖扣才能伸縮\n- **水平泡**：用來確認腳架是否水平'],
+      ['如何使用','1. 先打開三支腳並**分開到底**，再逐節拉出腳管、鎖緊\n2. 優先拉長「下面的腳管」，**中柱盡量不要升高**（越高越不穩）\n3. 調整腳管長度讓水平泡置中\n4. 把快拆板鎖在相機底部（用硬幣或螺絲確實鎖緊）\n5. 相機卡進雲台後，**確認卡榫鎖上**才能放手\n6. 搖桿與阻尼鎖定後，再微調構圖\n> 在斜坡或不平的地方，朝下坡方向的腳管要拉長一點。'],
+      ['維護與保養','- 腳管與鎖扣沾到沙或水，用乾布擦乾淨再收\n- 海邊或潮濕環境使用後，擦拭並放置通風處晾乾\n- 鎖扣鬆動時用內六角扳手稍微鎖緊\n- 收納前所有腳管縮回、鎖扣鎖上，並套上腳架袋'],
+      ['注意事項','> 相機上架後不要離開，尤其是戶外有風的地方。\n- 搬移腳架時，請先把相機取下\n- 不要用腳架的中柱承受重物\n- 熱天的金屬腳管會燙，雨天要防滑']]),
+    mk('g_gimbal','穩定器（Gimbal）基本使用','穩定器','讓手持拍攝的畫面更平穩，使用前的「平衡」是最重要的步驟。',[
+      ['基本介紹','![穩定器的三軸](/guide-img/gimbal-axes.svg)\n## 認識穩定器\n- **三軸馬達**：Pan（水平）、Tilt（俯仰）、Roll（翻滾）三個方向自動補償抖動\n- **跟隨模式**：畫面跟著你的手轉動方向\n- **鎖定模式**：鏡頭方向固定不動\n- **配重**：相機重量要在穩定器的承重範圍內'],
+      ['如何使用','1. **先裝相機、再開機**（機器沒開時馬達是鬆的，這是正常的）\n2. 平衡三個軸：放手後相機要能停在水平，不往任何方向倒（需要時調整前後、上下、左右的滑軌）\n3. 開機並依機型設定相機型號、模式\n4. 拍攝時**膝蓋微彎、腳跟先落地**慢慢走，手臂放鬆\n5. 需要轉彎時用身體帶動，不要只轉手腕\n6. 拍完先關機，再取下相機'],
+      ['維護與保養','- 馬達軸**不要用手硬扳**，會傷害馬達\n- 電池不要放電到完全沒電，長期不用請保持約 50% 電量\n- 滑軌與鎖扣用乾布擦拭，避免沙塵\n- 收納時按照原廠方式鎖回軸臂，放進原本的包裝'],
+      ['注意事項','> 如果相機沒有平衡就開機，馬達會一直用力、容易發燙或報錯。\n- 風大時畫面仍可能晃動，可降低拍攝高度\n- 歸還前確認：穩定器、底座／握把、充電線、轉接板是否齊全']]),
+    mk('g_eq','音訊與 EQ（等化器）基本使用','音訊','好聲音比好畫面更重要。EQ 用來調整聲音的各個頻段，讓人聲更清楚好聽。（本篇的 EQ 指音訊等化器）',[
+      ['基本介紹','![音訊訊號流程](/guide-img/audio-chain.svg)\n## 為什麼要用 EQ\nEQ 可以把聲音分成低、中、高頻，分別增強或減弱，用來：\n- 讓人聲更清楚\n- 減少悶悶的聲音或嘶嘶聲\n- 切掉不需要的低頻雜音（風聲、碰撞聲）'],
+      ['如何使用','![EQ 頻段與用途](/guide-img/eq-curve.svg)\n1. 先調好輸入音量（Gain），音量表不要爆\n2. 人聲常用做法：\n- **低切（Low Cut）80–100 Hz**：去掉風聲與底噪\n- 聲音悶：稍微**減少** 200–400 Hz\n- 咬字不清楚：稍微**加強** 3–5 kHz\n- 嘶嘶聲刺耳：稍微**減少** 6–8 kHz\n3. 一次只調一個頻段，邊聽邊調\n> 原則：**先減後加、幅度要小**（約 ±3 dB 內）。調太多聲音會變得不自然。'],
+      ['維護與保養','- 推桿與旋鈕不要大力扳動，不要把飲料放在混音器旁\n- 麥克風加上防風罩／海綿套，避免噴麥與風聲\n- 麥克風線收好、不要打死結\n- 使用後把所有音量推桿推到最低，再關機'],
+      ['注意事項','> 現場有喇叭時，麥克風靠近喇叭容易「嘯叫」（回授），請先把音量降低、讓麥克風遠離喇叭。\n- 直播或錄影前，一定要戴耳機監聽一次\n- 電池式無線麥克風請先確認電量']])
   ];
-  return {enabled:true,title:'器材教學',intro:'器材的基本介紹、使用方式與維護保養。',categories:['相機','攝影機','導播機','燈光','線材','其他'],articles:arts};
+  return {enabled:true,title:'器材教學',intro:'器材的基本介紹、使用方式與維護保養。',categories:['相機','攝影機','腳架','穩定器','導播機','燈光','線材','音訊','其他'],articles:arts,seedRev:2,seedIds:arts.map(a=>a.id)};
 }
-
 const DEFAULT_FEEDBACK_SETTINGS={enabled:true,btnLabel:'意見回饋',title:'意見回饋',intro:'使用上遇到問題、或有想要的功能，都歡迎告訴我們，幫助系統越來越好用！',categories:['功能建議','發現問題','使用體驗','其他'],askContact:true};
 function getFeedbackSettings(){return {...DEFAULT_FEEDBACK_SETTINGS,...(db.feedbackSettings||{})};}
 const _fbHits=new Map();
@@ -275,6 +289,17 @@ function readDB(){
     if(!d.resetTokens) d.resetTokens={};
     if(!Array.isArray(d.feedback)) d.feedback=[];
     if(!d.guide) d.guide=defaultGuide();   // 只在不存在時建立；預設的範本文章為「草稿」，不會公開
+    else if((d.guide.seedRev||1)<2){
+      // 範本升級：只新增「從未提供過、也沒被刪除過」的範本；未編輯過（updatedAt 為空）的舊範本才會被更新成附圖版本。
+      const fresh=defaultGuide();const had=new Set(d.guide.seedIds||['g_cam','g_cam2','g_switcher','g_light','g_cable']);
+      fresh.articles.forEach(sa=>{
+        const ex=(d.guide.articles||[]).find(x=>x.id===sa.id);
+        if(ex){if(!ex.updatedAt){ex.sections=sa.sections;ex.summary=sa.summary;}}
+        else if(!had.has(sa.id)){d.guide.articles=[...(d.guide.articles||[]),{...sa,order:(d.guide.articles||[]).length+1}];}
+      });
+      d.guide.categories=[...(d.guide.categories||[]),...fresh.categories.filter(c=>!(d.guide.categories||[]).includes(c))];
+      d.guide.seedIds=fresh.articles.map(x=>x.id);d.guide.seedRev=2;
+    }
     // 學期：只在欄位不存在時建立；既有紀錄/社員一律歸到「第一個學期」，不刪、不改任何其他資料。
     if(!d.semesters||!d.semesters.length) d.semesters=[{id:'s1',name:'初始學期（既有資料）',startedAt:null}];
     if(!d.currentSemester) d.currentSemester=d.semesters[d.semesters.length-1].id;
@@ -1320,6 +1345,7 @@ const server=http.createServer(async(req,res)=>{
       const out={volume:null,files:[],dataBytes:0,breakdown:[],growth:null};
       try{const st=fs.statfsSync(DATA_DIR);const total=Number(st.blocks)*Number(st.bsize),free=Number(st.bavail)*Number(st.bsize);out.volume={total,free,used:Math.max(0,total-free)};}catch(e){}
       try{fs.readdirSync(DATA_DIR).forEach(f=>{try{const t=fs.statSync(path.join(DATA_DIR,f));if(t.isFile())out.files.push({name:f,bytes:t.size});}catch(e){}});}catch(e){}
+      try{const ud=path.join(DATA_DIR,'guide-uploads');if(fs.existsSync(ud)){let tot=0,n=0;fs.readdirSync(ud).forEach(f=>{try{tot+=fs.statSync(path.join(ud,f)).size;n++;}catch(e){}});out.files.push({name:`guide-uploads/（${n} 張教學圖片）`,bytes:tot});}}catch(e){}
       out.dataBytes=(out.files.find(f=>f.name==='data.json')||{}).bytes||0;
       ['records','members','equipment','feedback'].forEach(k=>{try{out.breakdown.push({key:k,count:(db[k]||[]).length,bytes:Buffer.byteLength(JSON.stringify(db[k]||[]))});}catch(e){}});
       // 成長速度：以近 90 天新增的借用紀錄估算
@@ -1359,6 +1385,20 @@ const server=http.createServer(async(req,res)=>{
       db.guide.articles=arts;
       writeDB(db);
       return json(res,200,{ok:true,article:a});
+    }
+    // 上傳教學用圖片（前端已先縮到 1600px 內的 JPEG）；存在 Volume 的 guide-uploads，檔名隨機，只收圖片
+    if(m==='POST'&&p==='/api/admin/guide/upload'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=await bodyJSON(req);
+      const mm=/^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+\/=]+)$/.exec(String(b.dataUrl||''));
+      if(!mm)return json(res,400,{error:'只接受 PNG／JPG／WEBP／GIF 圖片'});
+      const buf=Buffer.from(mm[2],'base64');
+      if(buf.length>3*1024*1024)return json(res,400,{error:'圖片太大（上限 3MB）'});
+      const dir=path.join(DATA_DIR,'guide-uploads');
+      if(!fs.existsSync(dir))fs.mkdirSync(dir,{recursive:true});
+      const name='u'+Date.now()+'_'+Math.floor(Math.random()*1e5)+'.'+(mm[1]==='jpeg'?'jpg':mm[1]);
+      fs.writeFileSync(path.join(dir,name),buf);
+      return json(res,200,{ok:true,url:'/guide-uploads/'+name});
     }
     if(m==='POST'&&p==='/api/admin/guide/order'){
       if(!isAdmin(req))return json(res,401,{error:'未登入'});

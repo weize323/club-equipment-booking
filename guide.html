@@ -35,7 +35,7 @@ main{max-width:820px;margin:0 auto;padding:14px}
 function gEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function gInline(t){
   t=gEsc(t);
-  t=t.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g,'<img src="$2" alt="$1" loading="lazy">');
+  t=t.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|\/guide-(?:img|uploads)\/[\w.\-]+)\)/g,'<img src="$2" alt="$1" loading="lazy">');
   t=t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   t=t.replace(/(^|[\s>])(https?:\/\/[^\s<"]+)/g,function(m,p,u){return p+'<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>';});
   t=t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');

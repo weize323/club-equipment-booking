@@ -1576,7 +1576,7 @@ async function loadStorage(){
 function gEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function gInline(t){
   t=gEsc(t);
-  t=t.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g,'<img src="$2" alt="$1" loading="lazy">');
+  t=t.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|\/guide-(?:img|uploads)\/[\w.\-]+)\)/g,'<img src="$2" alt="$1" loading="lazy">');
   t=t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   t=t.replace(/(^|[\s>])(https?:\/\/[^\s<"]+)/g,function(m,p,u){return p+'<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>';});
   t=t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
@@ -1643,7 +1643,26 @@ function geRenderSecs(){
   document.getElementById('ge-secs').innerHTML=geSecs.map((s,i)=>`<div style="border:1px solid #e5e7eb;border-radius:8px;padding:8px;margin-top:8px">
     <div style="display:flex;gap:6px;align-items:center"><input type="text" value="${escHtml(s.heading)}" placeholder="段落標題" oninput="geSecs[${i}].heading=this.value" style="flex:1;font-weight:600">
       <button type="button" class="btn btn-sm" onclick="geMove(${i},-1)">↑</button><button type="button" class="btn btn-sm" onclick="geMove(${i},1)">↓</button><button type="button" class="btn btn-sm btn-danger" onclick="geDel(${i})">✕</button></div>
+    <div style="margin-top:6px"><button type="button" class="btn btn-sm" onclick="geUploadImg(${i})">🖼 插入圖片</button> <span class="text-muted" style="font-size:11px">選擇照片後會自動縮小並插到內容最後</span></div>
     <textarea rows="7" oninput="geSecs[${i}].body=this.value" placeholder="內容…（可用 - 清單、1. 步驟、**粗體**、> 提醒）" style="margin-top:6px;font-family:inherit">${escHtml(s.body)}</textarea></div>`).join('')||'<div class="text-muted" style="padding:10px;font-size:12px">還沒有段落，請按上方按鈕新增</div>';
+}
+function geUploadImg(i){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+  inp.onchange=async()=>{
+    const f=inp.files[0];if(!f)return;
+    try{
+      const img=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('無法讀取這張圖片'));im.src=URL.createObjectURL(f);});
+      const sc=Math.min(1,1600/Math.max(img.width,img.height));
+      const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      const dataUrl=c.toDataURL('image/jpeg',0.85);
+      const d=await api('/api/admin/guide/upload',{method:'POST',body:JSON.stringify({dataUrl})});
+      const alt=prompt('這張圖片的說明文字（可留空）：','')||'';
+      geSecs[i].body=(geSecs[i].body?geSecs[i].body.replace(/\s*$/,'')+'\n':'')+`![${alt}](${d.url})\n`;
+      geRenderSecs();
+    }catch(e){alert('上傳失敗：'+e.message);}
+  };
+  inp.click();
 }
 function geAddSec(h){geSecs.push({heading:h,body:''});geRenderSecs();}
 function geMove(i,d){const j=i+d;if(j<0||j>=geSecs.length)return;[geSecs[i],geSecs[j]]=[geSecs[j],geSecs[i]];geRenderSecs();}
