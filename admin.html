@@ -638,6 +638,15 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
       </div>
       <div id="location-list"></div>
     </div>
+    <div class="card" style="max-width:520px;margin-top:14px">
+      <div class="card-title">財產歸屬選項</div>
+      <p class="text-muted" style="margin-bottom:12px">新增／編輯器材時「財產歸屬」可從這裡的選項挑選。已被器材使用的歸屬會自動列出，不會消失。</p>
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <input type="text" id="new-own-input" placeholder="輸入新的歸屬（例：社團、林○○）" style="flex:1" onkeydown="if(event.key==='Enter')addOwnerOpt()">
+        <button class="btn btn-primary btn-sm" onclick="addOwnerOpt()" style="padding:7px 14px">新增</button>
+      </div>
+      <div id="owner-list"></div>
+    </div>
   </div>
   <div id="setting-placeholder" style="display:none">
     <div class="card" style="max-width:560px">
@@ -823,7 +832,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
     </div>
     <div id="eq-altmount-wrap" style="display:none"><label>相機另外可裝的卡口（轉接環） <span class="text-muted" style="font-size:10px">用逗號分開，例：EF, Sony A</span></label><input type="text" id="eq-altmounts"></div>
     <div class="text-muted" style="font-size:11px;margin:2px 0 6px">設好「角色」與「卡口」後，借用端選了相機就能挑相容的鏡頭；鏡頭可單獨借、相機也可單獨借。</div>
-    <label>財產歸屬</label><input type="text" id="eq-ownership" placeholder="例：社團、林○○">
+    <label>財產歸屬 <span class="text-muted" style="font-size:10px">選項可在「設定 → 位置管理」下方管理，或直接選「＋ 新增選項」</span></label><select id="eq-ownership" onchange="onOwnerSelect(this)"></select>
     <label>備註 / 狀態說明</label>
     <textarea id="eq-note" rows="2" style="resize:vertical" placeholder="例：鏡頭有輕微霉斑"></textarea>
 
@@ -1755,7 +1764,7 @@ async function loadAdminState(){
 }
 function initPage(){
   applyPlaceholders();setDefaultTimes();renderEqList();
-  loadEmailUI();loadPlaceholdersUI();renderRedeemNotice();renderLocationList();
+  loadEmailUI();loadPlaceholdersUI();renderRedeemNotice();renderLocationList();renderOwnerList();
 }
 
 // ═══ NAV ═══
@@ -3218,6 +3227,49 @@ async function eqDragDrop(e,targetId){
   await apiPut('equipment',equipment);renderEquipment();dragEqId=null;
 }
 
+// ── 財產歸屬：下拉選擇（選項存在 uiPrefs.ownerships；器材已用到的值也會自動列出）──
+function ownerOptions(){
+  const s=Array.isArray(uiPrefs.ownerships)?[...uiPrefs.ownerships]:[];
+  equipment.forEach(e=>{if(e.ownership&&!s.includes(e.ownership))s.push(e.ownership);});
+  return s;
+}
+function fillOwnerSelect(current){
+  const sel=document.getElementById('eq-ownership');if(!sel)return;
+  const opts=ownerOptions();if(current&&!opts.includes(current))opts.push(current);
+  sel.innerHTML='<option value="">未指定</option>'+opts.map(o=>`<option value="${escHtml(o)}">${escHtml(o)}</option>`).join('')+'<option value="__new__">＋ 新增選項…</option>';
+  sel.value=current||'';sel.dataset.prev=sel.value;
+}
+async function onOwnerSelect(sel){
+  if(sel.value!=='__new__'){sel.dataset.prev=sel.value;return;}
+  const v=(prompt('輸入新的財產歸屬（例：社團、林○○）')||'').trim();
+  if(!v){sel.value=sel.dataset.prev||'';return;}
+  if(!(uiPrefs.ownerships||[]).includes(v)){
+    uiPrefs.ownerships=[...(uiPrefs.ownerships||[]),v];
+    try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存選項失敗：'+e.message);}
+  }
+  fillOwnerSelect(v);renderOwnerList();
+}
+function renderOwnerList(){
+  const box=document.getElementById('owner-list');if(!box)return;
+  const saved=Array.isArray(uiPrefs.ownerships)?uiPrefs.ownerships:[];
+  const used={};equipment.forEach(e=>{if(e.ownership)used[e.ownership]=(used[e.ownership]||0)+1;});
+  const all=ownerOptions();
+  box.innerHTML=all.length?all.map(o=>`<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f3f4f6;padding:6px 2px">
+    <span style="font-size:13px">${escHtml(o)} <span class="text-muted" style="font-size:11px">${used[o]?`（${used[o]} 件器材使用中）`:''}</span></span>
+    ${saved.includes(o)?`<button class="btn btn-sm btn-danger" data-o="${escHtml(o)}" onclick="removeOwnerOpt(this.dataset.o)">移除選項</button>`:'<span class="text-muted" style="font-size:11px">自動列出</span>'}</div>`).join(''):'<div class="text-muted" style="font-size:12px">還沒有選項</div>';
+}
+async function addOwnerOpt(){
+  const i=document.getElementById('new-own-input');const v=i.value.trim();if(!v)return;
+  if(ownerOptions().includes(v)){alert('已存在');return;}
+  uiPrefs.ownerships=[...(uiPrefs.ownerships||[]),v];
+  try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存失敗：'+e.message);}
+  i.value='';renderOwnerList();
+}
+async function removeOwnerOpt(o){
+  uiPrefs.ownerships=(uiPrefs.ownerships||[]).filter(x=>x!==o);
+  try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存失敗：'+e.message);}
+  renderOwnerList();
+}
 function populateLocSelect(selId,current){
   const sel=document.getElementById(selId);
   sel.innerHTML=`<option value="">未指定</option>`+locations.map(l=>`<option value="${l}" ${l===current?'selected':''}>${l}</option>`).join('');
@@ -3292,7 +3344,7 @@ function openAddEq(){
   document.getElementById('eq-name').value='';document.getElementById('eq-qty').value='1';
   document.getElementById('eq-usableQty').value='1';
   renderEqTypeOptions(eqTypes[0]||'相機');document.getElementById('eq-eqStatus').value='available';
-  document.getElementById('eq-ownership').value='';document.getElementById('eq-note').value='';
+  fillOwnerSelect('');document.getElementById('eq-note').value='';
   loadEqPairFields(null);
   _eqCardsWorking=[];
   document.getElementById('eq-card-section').style.display='none';
@@ -3316,7 +3368,7 @@ function openEditEq(id){
   document.getElementById('eq-name').value=e.name;document.getElementById('eq-qty').value=e.qty;
   document.getElementById('eq-usableQty').value=(e.usableQty!=null?e.usableQty:e.qty);
   renderEqTypeOptions(e.type);document.getElementById('eq-eqStatus').value=e.eqStatus||'available';
-  document.getElementById('eq-ownership').value=e.ownership||'';document.getElementById('eq-note').value=e.note||'';
+  fillOwnerSelect(e.ownership||'');document.getElementById('eq-note').value=e.note||'';
   loadEqPairFields(e);
   // Load cards: prefer e.cards, fallback to cardNumbers migration
   if(e.cards&&e.cards.length){
