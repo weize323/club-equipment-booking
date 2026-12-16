@@ -1406,9 +1406,10 @@ const server=http.createServer(async(req,res)=>{
         }else{
           const sameName=db.members.filter(x=>norm('name',x.name)===norm('name',name));
           if(sameName.length){
-            // 一方沒填學號時，靠「姓名＋班級」確認是同一人；兩邊學號都有卻不同 → 視為同名的不同人
+            // 比對不到學號時：同名可能只是剛好同名，必須由管理員確認；兩邊學號都有卻不同 → 視為同名的不同人
             const hit=sameName.find(x=>(!sid||!String(x.sid||'').trim())&&(!f.dept||!String(x.dept||'').trim()||norm('dept',f.dept)===norm('dept',x.dept)));
-            if(hit)mem=hit;else{mem=sameName[0];kind='samename';}
+            // 有一方沒有學號就無法確定是同一人（可能只是同名）→ 一律列為待確認，不自動合併
+            if(hit){mem=hit;diffs.push({field:'學號',old:String(hit.sid||'').trim()||'（空白）',new:sid||'（空白）'});}else{mem=sameName[0];kind='samename';}
           }
         }
         if(mem&&kind!=='samename'){
