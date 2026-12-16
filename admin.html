@@ -1374,26 +1374,38 @@ function importMappedRows(){
   const col=k=>parseInt(document.getElementById('imp-col-'+k).value,10);
   return _impRows.map(r=>{const o={};IMP_FIELDS.forEach(([k])=>{const c=col(k);o[k]=c>=0?String(r[c]||'').trim():'';});return o;});
 }
-async function previewImport(){
-  const rows=importMappedRows();
+let _impDec={};
+function importRowsWithDecisions(){return importMappedRows().map((r,i)=>_impDec[i]?{...r,decision:_impDec[i]}:r);}
+async function previewImport(resetDec){
+  if(resetDec!==false)_impDec={};
+  const rows=importRowsWithDecisions();
   const el=document.getElementById('imp-result');
   if(document.getElementById('imp-col-name').value==='-1'){el.innerHTML='<div class="text-muted">請先指定「姓名」欄位</div>';document.getElementById('imp-go').style.display='none';return;}
   try{
     const d=await api('/api/admin/members/import',{method:'POST',body:JSON.stringify({rows,dryRun:true})});
-    el.innerHTML=`<div style="font-size:13px;margin:8px 0">共 ${rows.length} 列：<strong style="color:#166534">新增 ${d.created}</strong>、<strong style="color:#1d4ed8">原有社員加入本學期 ${d.joined}</strong>、已在名單 ${d.already}${d.filled?`、補齊空白欄位 ${d.filled} 格`:''}${d.invalid.length?`、<span style="color:#b91c1c">無法匯入 ${d.invalid.length}</span>`:''}</div>
-      <div style="max-height:180px;overflow:auto;border:1px solid #e5e7eb;border-radius:6px;padding:6px;font-size:12px">${d.preview.slice(0,200).map(p=>`${escHtml(p.name)}　<span class="text-muted">${p.status}</span>`).join('<br>')}${d.invalid.length?'<br>'+d.invalid.map(x=>`<span style="color:#b91c1c">${escHtml(x)}</span>`).join('<br>'):''}</div>
-      <div class="text-muted" style="font-size:11px;margin-top:4px">已有的社員資料不會被覆蓋，只會補上原本空白的欄位。</div>`;
+    const ST={new:['🆕 新增','#166534'],same:['✅ 同一人','#1d4ed8'],conflict:['⚠️ 待確認','#b45309'],samename:['⚠️ 同名不同學號','#b45309'],dup:['↩️ 重複','#6b7280'],invalid:['❌ 無法匯入','#b91c1c']};
+    const needs=d.rows.filter(r=>r.status==='conflict'||r.status==='samename');
+    el.innerHTML=`<div style="font-size:13px;margin:8px 0">共 ${rows.length} 列：<strong style="color:#166534">新增 ${d.created}</strong>、<strong style="color:#1d4ed8">原有社員加入本學期 ${d.joined}</strong>、已在名單 ${d.already}${d.filled?`、補齊空白 ${d.filled} 格`:''}${d.skipped?`、跳過 ${d.skipped}`:''}${d.invalid?`、<span style="color:#b91c1c">無法匯入 ${d.invalid}</span>`:''}</div>
+      ${needs.length?`<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px;font-size:12px;margin-bottom:8px">有 ${needs.length} 列和現有社員資料不完全一致，請在下表決定怎麼處理（預設不會動到現有資料）。</div>`:''}
+      <div style="max-height:260px;overflow:auto;border:1px solid #e5e7eb;border-radius:6px"><table style="font-size:12px"><thead><tr><th>列</th><th>姓名／學號</th><th>判斷</th><th>說明</th></tr></thead><tbody>`+
+      d.rows.slice(0,300).map(r=>{
+        const st=ST[r.status]||ST.new;
+        const diff=(r.diffs||[]).map(x=>`${x.field}：現有「${escHtml(x.old)}」≠ 檔案「${escHtml(x.new)}」`).join('<br>');
+        const sel=(r.status==='conflict'||r.status==='samename')?`<select onchange="_impDec[${r.index}]=this.value;previewImport(false)" style="width:auto;padding:3px 6px;font-size:12px;margin-top:3px"><option value="same" ${r.decision==='same'?'selected':''}>視為同一人（只補空白）</option><option value="new" ${r.decision==='new'?'selected':''}>新增為新社員</option><option value="skip" ${r.decision==='skip'?'selected':''}>跳過這一列</option></select>`:'';
+        return `<tr><td>${r.index+2}</td><td>${escHtml(r.name)}<div class="text-muted" style="font-size:11px">${escHtml(r.sid||'')}</div></td><td style="color:${st[1]};font-weight:600;white-space:nowrap">${st[0]}</td><td>${escHtml(r.note||'')}${diff?'<div style="color:#b45309">'+diff+'</div>':''}${sel}</td></tr>`;
+      }).join('')+`</tbody></table></div>
+      <div class="text-muted" style="font-size:11px;margin-top:4px">判斷方式：姓名與學號一致、且班級／電話／Email 沒有衝突，才視為同一人，不會重複新增；同一人只會補上現有資料「空白」的欄位，不會覆蓋已有內容。（列號對應檔案中的第幾列）</div>`;
     document.getElementById('imp-go').style.display=(d.created||d.joined||d.filled)?'':'none';
   }catch(e){el.innerHTML='<div style="color:#b91c1c">預覽失敗：'+escHtml(e.message)+'</div>';}
 }
 async function doImport(){
-  const rows=importMappedRows();
-  if(!confirm('確定匯入？（新社員會加入本學期名單，原有資料不會被覆蓋）'))return;
+  const rows=importRowsWithDecisions();
+  if(!confirm('確定匯入？（同一人不會重複新增，原有資料不會被覆蓋）'))return;
   try{
     const d=await api('/api/admin/members/import',{method:'POST',body:JSON.stringify({rows})});
     members=d.members||members;
     closeModal('modal-import');renderMembers();
-    alert(`匯入完成：新增 ${d.created} 位、原有社員加入本學期 ${d.joined} 位${d.filled?`、補齊 ${d.filled} 格空白欄位`:''}。`);
+    alert(`匯入完成：新增 ${d.created} 位、原有社員加入本學期 ${d.joined} 位${d.filled?`、補齊 ${d.filled} 格空白欄位`:''}${d.skipped?`、跳過 ${d.skipped} 列`:''}。`);
   }catch(e){alert('匯入失敗：'+e.message);}
 }
 

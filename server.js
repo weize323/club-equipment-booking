@@ -1377,37 +1377,89 @@ const server=http.createServer(async(req,res)=>{
       writeDB(db);
       return json(res,200,{ok:true,member:mem});
     }
-    // Excel／表單匯入社員：以學號（沒有學號才用姓名）比對。新人建立；舊人只加入本學期並補上「原本空白」的欄位，不覆蓋已有資料。
+    // Excel／表單匯入社員：先確認是不是同一個人（姓名＋學號一致，且班級／電話／Email 沒有衝突）。
+    // 同一人 → 不新增，只加入本學期並補上「原本空白」的欄位（絕不覆蓋已有資料）。
+    // 有衝突或疑似 → 列為「待確認」，由管理員決定：視為同一人／新增為新社員／跳過。
     if(m==='POST'&&p==='/api/admin/members/import'){
       if(!isAdmin(req))return json(res,401,{error:'未登入'});
       const b=await bodyJSON(req);
       const rows=Array.isArray(b.rows)?b.rows.slice(0,2000):[];
       const cur=db.currentSemester;
-      const res2={created:0,joined:0,already:0,filled:0,invalid:[],preview:[]};
-      let n=0;
-      for(const r of rows){
+      const norm=(k,v)=>{v=String(v||'').trim();return k==='phone'?v.replace(/\D/g,''):k==='email'?v.toLowerCase():v.replace(/\s+/g,'').toLowerCase();};
+      const sum={created:0,joined:0,already:0,filled:0,skipped:0,pending:0,invalid:0};
+      const out=[];const seen=new Set();let n=0;
+      for(let i=0;i<rows.length;i++){
+        const r=rows[i]||{};
         const name=String(r.name||'').trim(),sid=String(r.sid||'').trim();
-        if(!name){res2.invalid.push('缺少姓名'+(sid?`（${sid}）`:''));continue;}
         const f={dept:String(r.dept||'').trim(),phone:String(r.phone||'').trim(),email:String(r.email||'').trim()};
-        let mem=sid?db.members.find(x=>String(x.sid||'').trim()===sid):db.members.filter(x=>x.name===name).length===1?db.members.find(x=>x.name===name):null;
-        if(mem){
-          const inCur=(mem.semesters||[]).includes(cur);
-          const fillKeys=['dept','phone','email'].filter(k=>f[k]&&!String(mem[k]||'').trim());
-          if(inCur&&!fillKeys.length){res2.already++;res2.preview.push({name,status:'已在本學期名單'});continue;}
-          if(!b.dryRun){
-            if(!inCur){mem.semesters=[...(mem.semesters||[]),cur];mem.leaveLog=[...(mem.leaveLog||[]),{type:'rejoin',semester:cur,at:new Date().toISOString(),reason:'Excel 匯入'}];}
-            fillKeys.forEach(k=>{mem[k]=f[k];});
-          }
-          if(!inCur)res2.joined++;
-          res2.filled+=fillKeys.length;
-          res2.preview.push({name,status:inCur?'補齊空白欄位':'加入本學期（原有社員）'});
+        const base={index:i,name,sid};
+        if(!name){sum.invalid++;out.push({...base,status:'invalid',note:'缺少姓名'});continue;}
+        const key=(sid||name).toLowerCase();
+        if(seen.has(key)){sum.skipped++;out.push({...base,status:'dup',decision:'skip',note:'檔案內重複的一列，已略過'});continue;}
+        seen.add(key);
+        // 找候選人
+        let mem=null,kind='new',diffs=[];
+        const bySid=sid?db.members.find(x=>norm('sid',x.sid)===norm('sid',sid)):null;
+        if(bySid){
+          mem=bySid;
+          if(norm('name',bySid.name)!==norm('name',name))diffs.push({field:'姓名',old:bySid.name,new:name});
         }else{
-          if(!b.dryRun)db.members.push({id:'m'+Date.now()+'_'+(n++),name,dept:f.dept,sid,phone:f.phone,email:f.email,isOfficer:false,taskCount:0,semesters:[cur],leaveLog:[{type:'join',semester:cur,at:new Date().toISOString(),reason:'Excel 匯入'}]});
-          res2.created++;res2.preview.push({name,status:'新增社員'});
+          const sameName=db.members.filter(x=>norm('name',x.name)===norm('name',name));
+          if(sameName.length){
+            // 一方沒填學號時，靠「姓名＋班級」確認是同一人；兩邊學號都有卻不同 → 視為同名的不同人
+            const hit=sameName.find(x=>(!sid||!String(x.sid||'').trim())&&(!f.dept||!String(x.dept||'').trim()||norm('dept',f.dept)===norm('dept',x.dept)));
+            if(hit)mem=hit;else{mem=sameName[0];kind='samename';}
+          }
         }
+        if(mem&&kind!=='samename'){
+          [['dept','班級'],['phone','電話'],['email','Email']].forEach(([k,label])=>{
+            if(f[k]&&String(mem[k]||'').trim()&&norm(k,f[k])!==norm(k,mem[k]))diffs.push({field:label,old:mem[k],new:f[k]});
+          });
+          kind=diffs.length?'conflict':'same';
+        }
+        if(kind==='new'){
+          if(!b.dryRun)db.members.push({id:'m'+Date.now()+'_'+(n++),name,dept:f.dept,sid,phone:f.phone,email:f.email,isOfficer:false,taskCount:0,semesters:[cur],leaveLog:[{type:'join',semester:cur,at:new Date().toISOString(),reason:'Excel 匯入'}]});
+          sum.created++;out.push({...base,status:'new',note:'新增社員'});continue;
+        }
+        const dec=r.decision||(kind==='samename'?'new':kind==='conflict'?'skip':'same');
+        if(kind==='samename'){
+          out.push({...base,status:'samename',decision:dec,note:`已有同名「${mem.name}」（學號 ${mem.sid||'無'}），學號不同，預設視為不同的人`,memberName:mem.name});
+          if(dec==='new'){
+            if(!b.dryRun)db.members.push({id:'m'+Date.now()+'_'+(n++),name,dept:f.dept,sid,phone:f.phone,email:f.email,isOfficer:false,taskCount:0,semesters:[cur],leaveLog:[{type:'join',semester:cur,at:new Date().toISOString(),reason:'Excel 匯入'}]});
+            sum.created++;
+          }else if(dec==='same'){
+            // 視為同一人（例如學號輸入有誤）：只補空白欄位，並加入本學期
+            const inCur=(mem.semesters||[]).includes(cur);
+            const fk=['sid','dept','phone','email'].filter(k=>(k==='sid'?sid:f[k])&&!String(mem[k]||'').trim());
+            if(!b.dryRun){if(!inCur){mem.semesters=[...(mem.semesters||[]),cur];mem.leaveLog=[...(mem.leaveLog||[]),{type:'rejoin',semester:cur,at:new Date().toISOString(),reason:'Excel 匯入'}];}fk.forEach(k=>{mem[k]=k==='sid'?sid:f[k];});}
+            if(!inCur)sum.joined++;sum.filled+=fk.length;
+          }else sum.skipped++;
+          continue;
+        }
+        if(kind==='conflict'){
+          out.push({...base,status:'conflict',decision:dec,diffs,memberName:mem.name,note:'與現有社員資料不一致，請確認'});
+          if(dec==='skip'){sum.skipped++;sum.pending+=0;continue;}
+          if(dec==='new'){
+            if(!b.dryRun)db.members.push({id:'m'+Date.now()+'_'+(n++),name,dept:f.dept,sid,phone:f.phone,email:f.email,isOfficer:false,taskCount:0,semesters:[cur],leaveLog:[{type:'join',semester:cur,at:new Date().toISOString(),reason:'Excel 匯入'}]});
+            sum.created++;continue;
+          }
+          // dec==='same' 往下走：當作同一人，只補空白
+        }
+        // 同一個人：不新增，加入本學期並補空白欄位
+        const inCur=(mem.semesters||[]).includes(cur);
+        const fk=['sid','dept','phone','email'].filter(k=>(k==='sid'?sid:f[k])&&!String(mem[k]||'').trim());
+        if(!b.dryRun){
+          if(!inCur){mem.semesters=[...(mem.semesters||[]),cur];mem.leaveLog=[...(mem.leaveLog||[]),{type:'rejoin',semester:cur,at:new Date().toISOString(),reason:'Excel 匯入'}];}
+          fk.forEach(k=>{mem[k]=k==='sid'?sid:f[k];});
+        }
+        if(!inCur)sum.joined++;
+        sum.filled+=fk.length;
+        if(inCur&&!fk.length)sum.already++;
+        if(kind==='same')out.push({...base,status:'same',fills:fk,memberName:mem.name,note:(inCur?'已在本學期名單':'原有社員，加入本學期')+(fk.length?'，補上空白：'+fk.map(k=>({sid:'學號',dept:'班級',phone:'電話',email:'Email'})[k]).join('、'):'')});
+        else out[out.length-1].fills=fk;
       }
-      if(!b.dryRun&&(res2.created||res2.joined||res2.filled))writeDB(db);
-      return json(res,200,{ok:true,...res2,members:b.dryRun?undefined:db.members});
+      if(!b.dryRun&&(sum.created||sum.joined||sum.filled))writeDB(db);
+      return json(res,200,{ok:true,...sum,rows:out,members:b.dryRun?undefined:db.members});
     }
 
     // ── Admin: full edit of one member by id ──
