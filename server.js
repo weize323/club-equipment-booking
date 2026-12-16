@@ -289,6 +289,25 @@ function getThreshold(){const n=parseInt(db&&db.redeemThreshold,10);return(n>=1&
 // Officers are counted the same as everyone else.
 // 紀錄 → 社員：學號、姓名、電話各算一分，取分數最高且唯一的那位。
 // 例如紀錄的學號屬於 A、姓名卻是 B（B 的電話也吻合）→ 判給 B；若分數打平（無法確定）就回傳 null，不亂猜。
+// ── 相機 × 鏡頭 配對：依「卡口」判斷相容性 ──
+// 器材可設定 role（camera 相機／lens 鏡頭／空白＝不參與）、mount（卡口，例：Sony E）、altMounts（相機另可裝的卡口，如轉接環）。
+// role 沒設定時，依分類名稱含「相機」「鏡頭」自動判斷。
+function eqRole(e){
+  if(e.role!==undefined&&e.role!==null)return e.role;
+  const t=e.type||'';
+  if(/相機|機身|camera/i.test(t))return'camera';
+  if(/鏡頭|lens/i.test(t))return'lens';
+  return'';
+}
+function _nm(s){return String(s||'').trim().toLowerCase().replace(/\s+/g,'');}
+// 2＝確定相容、1＝卡口未標示（請自行確認）、0＝不相容
+function lensFit(cam,lens){
+  const lm=_nm(lens.mount),cm=_nm(cam.mount);
+  if(!lm||!cm)return 1;
+  if(lm===cm)return 2;
+  if((cam.altMounts||[]).some(a=>_nm(a)===lm))return 2;
+  return 0;
+}
 function memberCandidates(rec){
   const sid=String(rec.sid||'').trim(),name=String(rec.name||'').trim(),phone=String(rec.phone||'').trim();
   const out=[];
@@ -1489,6 +1508,13 @@ const server=http.createServer(async(req,res)=>{
           assignedCards:Array.isArray(e.assignedCards)?e.assignedCards.filter(Boolean):[]
         })),
         collabs:Array.isArray(b.collabs)?b.collabs:[],
+        // 相機×鏡頭配對（只留下兩者都在這張單上、且卡口不衝突的配對）
+        lensPairs:(Array.isArray(b.lensPairs)?b.lensPairs:[]).filter(pr=>{
+          if(!pr)return false;
+          const inRec=id=>(b.equipment||[]).some(e=>e.id===id);
+          const cam=db.equipment.find(x=>x.id===pr.cameraId),lens=db.equipment.find(x=>x.id===pr.lensId);
+          return cam&&lens&&inRec(pr.cameraId)&&inRec(pr.lensId)&&eqRole(cam)==='camera'&&eqRole(lens)==='lens'&&lensFit(cam,lens)>0;
+        }).slice(0,30).map(pr=>({cameraId:String(pr.cameraId),lensId:String(pr.lensId)})),
         status:'pending',returnedItems:[],
         createdAt:new Date().toISOString()
       };

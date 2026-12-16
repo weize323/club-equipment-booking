@@ -366,13 +366,15 @@ function showResults(){
         const cards=(e.assignedCards||[]).filter(Boolean);
         return`<div style="font-size:12px;${isRet?'text-decoration:line-through;color:#94a3b8':''}">• ${e.name}×${e.qty}${cards.length?` <span class="card-chip">${cards.join(' ')}</span>`:''}${isRet?' <span style="color:#059669">✓已還</span>':''}</div>`;
       }).join('');
+      const pairLine=(r.lensPairs||[]).map(pr=>{const c=(r.equipment||[]).find(x=>x.id===pr.cameraId),l=(r.equipment||[]).find(x=>x.id===pr.lensId);return c&&l?`${c.name} ＋ ${l.name}`:'';}).filter(Boolean);
+      const eqHtml2=eqHtml+(pairLine.length?`<div style="font-size:11px;color:#3730a3;margin-top:2px">🔭 搭配：${pairLine.join('、')}</div>`:'');
       return`<div class="rec-card">
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
           ${catBadgeHtml(r.cat)}${statusBadge(cs)}
           ${r.taskName?`<span style="font-size:11px;color:#374151;font-weight:500">${r.taskName}</span>`:''}
           <span style="font-size:11px;color:#94a3b8">${fmtDate(r.createdAt)}</span>
         </div>
-        <div class="info-row"><span class="info-label">器材</span><div>${eqHtml}</div></div>
+        <div class="info-row"><span class="info-label">器材</span><div>${eqHtml2}</div></div>
         <div class="info-row"><span class="info-label">借出</span><span>${fmtDate(r.start)}</span></div>
         <div class="info-row"><span class="info-label">歸還</span><span>${fmtDate(r.end)}</span></div>
         ${r.note?`<div class="info-row"><span class="info-label">備註</span><span>${r.note}</span></div>`:''}
@@ -435,7 +437,27 @@ function renderEqScheduleList(searchId,listId){
 }
 
 // ── User Borrow Form ──
-let uEqFilter='all',uSelectedEq={},uAssignedCards={};
+let uEqFilter='all',uSelectedEq={},uAssignedCards={},uLensPair={},uAutoLens={};
+// ── 相機 × 鏡頭 配對：依「卡口」判斷相容性 ──
+// 器材可設定 role（camera 相機／lens 鏡頭／空白＝不參與）、mount（卡口，例：Sony E）、altMounts（相機另可裝的卡口，如轉接環）。
+// role 沒設定時，依分類名稱含「相機」「鏡頭」自動判斷。
+function eqRole(e){
+  if(e.role!==undefined&&e.role!==null)return e.role;
+  const t=e.type||'';
+  if(/相機|機身|camera/i.test(t))return'camera';
+  if(/鏡頭|lens/i.test(t))return'lens';
+  return'';
+}
+function _nm(s){return String(s||'').trim().toLowerCase().replace(/\s+/g,'');}
+// 2＝確定相容、1＝卡口未標示（請自行確認）、0＝不相容
+function lensFit(cam,lens){
+  const lm=_nm(lens.mount),cm=_nm(cam.mount);
+  if(!lm||!cm)return 1;
+  if(lm===cm)return 2;
+  if((cam.altMounts||[]).some(a=>_nm(a)===lm))return 2;
+  return 0;
+}
+
 function setUDefaultTimes(){
   const now=nowTW();
   const el1=document.getElementById('ub-start'),el2=document.getElementById('ub-end');
@@ -443,7 +465,7 @@ function setUDefaultTimes(){
   if(!el2.value)el2.value=fmtDTL(new Date(now.getTime()+7*24*60*60*1000));
 }
 function onUCatChange(){
-  uSelectedEq={};uAssignedCards={};
+  uSelectedEq={};uAssignedCards={};uLensPair={};uAutoLens={};
   const cat=document.getElementById('ub-cat').value;
   // 用途/任務名稱欄位對所有類別都開放填寫；只有「社內任務」強制必填
   applyTaskNameText(cat);
@@ -569,7 +591,7 @@ function renderUEqList(){
     const locTxt=e.location?`<span style="font-size:10px;background:#dcfce7;color:#166534;border-radius:4px;padding:1px 5px;margin-left:4px">${e.location}</span>`:'';
     return`<div class="eq-item">
       <div>
-        <div class="eq-name"><span class="eq-status-dot ${eqStatusDotClass(e.eqStatus||'available')}"></span>${e.name}${locTxt}</div>
+        <div class="eq-name"><span class="eq-status-dot ${eqStatusDotClass(e.eqStatus||'available')}"></span>${e.name}${locTxt}${e.mount&&eqRole(e)?`<span style="font-size:10px;background:#e0e7ff;color:#3730a3;border-radius:4px;padding:1px 5px;margin-left:4px">${e.mount}</span>`:''}</div>
         <div class="eq-count">${e.type}・${availTxt}
           ${schedules.length?`<button style="border:none;background:none;color:#3b82f6;font-size:11px;cursor:pointer;padding:0 4px" onclick="toggleSchTip('${e.id}',this)">📅時段</button>`:''}
         </div>
@@ -600,7 +622,76 @@ function uChangeEq(id,delta){
   if(next===0){delete uSelectedEq[id];delete uAssignedCards[id];}else uSelectedEq[id]=next;
   renderUEqList();renderUSelected();
 }
+// 鏡頭配對：整理（相機數量變少、鏡頭被移除時，自動收回多餘的配對與自動加入的鏡頭）
+function uReleaseLens(l){
+  if(!l)return;
+  if((uAutoLens[l]||0)>0){
+    uAutoLens[l]--;if(uAutoLens[l]<=0)delete uAutoLens[l];
+    if(uSelectedEq[l]){uSelectedEq[l]--;if(uSelectedEq[l]<=0){delete uSelectedEq[l];delete uAssignedCards[l];}}
+  }
+}
+function uReconcilePairs(){
+  Object.keys(uLensPair).forEach(cid=>{
+    const n=uSelectedEq[cid]||0,arr=uLensPair[cid];
+    while(arr.length>n)uReleaseLens(arr.pop());
+    if(!n)delete uLensPair[cid];
+  });
+  const cnt={};
+  Object.keys(uLensPair).forEach(cid=>{uLensPair[cid]=uLensPair[cid].map(l=>{
+    if(!l)return'';cnt[l]=(cnt[l]||0)+1;
+    if(cnt[l]>(uSelectedEq[l]||0)){cnt[l]--;return'';}
+    return l;});});
+  Object.keys(uAutoLens).forEach(l=>{uAutoLens[l]=Math.min(uAutoLens[l],uSelectedEq[l]||0);if(uAutoLens[l]<=0)delete uAutoLens[l];});
+}
+function uAllowedForCat(e,cat){
+  if(e.eqStatus==='disabled'||e.eqStatus==='lost')return false;
+  const effectiveCat=(cat==='personal'&&isCurrentUserOfficer())?'task':cat;
+  if(effectiveCat==='task'&&cat==='personal')return(e.allow||[]).includes('personal')||(e.allow||[]).includes('task');
+  return(e.allow||[]).includes(effectiveCat);
+}
+function uSetLensPair(camId,idx,lensId){
+  const arr=uLensPair[camId]=uLensPair[camId]||[];
+  const prev=arr[idx]||'';
+  if(prev===lensId)return;
+  uReleaseLens(prev);
+  arr[idx]=lensId||'';
+  if(lensId){
+    const paired=Object.values(uLensPair).reduce((s,a)=>s+a.filter(x=>x===lensId).length,0);
+    if(paired>(uSelectedEq[lensId]||0)){uSelectedEq[lensId]=(uSelectedEq[lensId]||0)+1;uAutoLens[lensId]=(uAutoLens[lensId]||0)+1;}
+  }
+  renderUEqList();renderUSelected();
+}
+function uLensPairHtml(){
+  const cat=document.getElementById('ub-cat').value;
+  const start=document.getElementById('ub-start').value,end=document.getElementById('ub-end').value;
+  const hasTime=start&&end&&new Date(end)>new Date(start);
+  const cams=Object.keys(uSelectedEq).map(id=>pubEquipment.find(x=>x.id===id)).filter(e=>e&&eqRole(e)==='camera');
+  let out='';
+  cams.forEach(cam=>{
+    const lenses=pubEquipment.filter(l=>eqRole(l)==='lens'&&uAllowedForCat(l,cat)&&lensFit(cam,l)>0);
+    if(!lenses.length)return;
+    for(let i=0;i<uSelectedEq[cam.id];i++){
+      const cur=(uLensPair[cam.id]||[])[i]||'';
+      const opt=l=>{
+        const usable=(l.usableQty!=null?l.usableQty:l.qty);
+        const avail=hasTime?getUAvail(l.id,start,end):usable;
+        const full=cur!==l.id&&(uSelectedEq[l.id]||0)>=avail;
+        const fit=lensFit(cam,l);
+        return`<option value="${l.id}" ${cur===l.id?'selected':''} ${full?'disabled':''}>${l.name}${l.mount?'（'+l.mount+'）':''}${fit===1?' ·卡口未標示':''}${full?' (此時段已滿)':''}</option>`;
+      };
+      out+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+        <span style="min-width:90px;font-size:12px;color:#6b7280">${cam.name}${uSelectedEq[cam.id]>1?' 第'+(i+1)+'台':''}</span>
+        <select onchange="uSetLensPair('${cam.id}',${i},this.value)" style="flex:1;padding:4px 6px;font-size:12px;border:1px solid #cbd5e1;border-radius:5px">
+          <option value="" ${!cur?'selected':''}>（不搭配鏡頭，只借機身）</option>
+          ${lenses.map(opt).join('')}
+        </select></div>`;
+    }
+  });
+  if(!out)return'';
+  return`<div style="margin-top:8px;border-top:1px dashed #e2e8f0;padding-top:8px"><div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">🔭 搭配鏡頭（可不選；只列出卡口相容的鏡頭）</div>${out}</div>`;
+}
 function renderUSelected(){
+  uReconcilePairs();
   const ids=Object.keys(uSelectedEq);
   const card=document.getElementById('ub-selected-card');
   if(!ids.length){card.style.display='none';return;}
@@ -608,7 +699,7 @@ function renderUSelected(){
   document.getElementById('ub-selected-list').innerHTML=ids.map(id=>{
     const e=pubEquipment.find(x=>x.id===id);
     return`<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:12px"><span>${e?e.name:id}</span><span style="color:#94a3b8">× ${uSelectedEq[id]}</span></div>`;
-  }).join('');
+  }).join('')+uLensPairHtml();
   // Card assignment — only status==='available' cards are selectable, plus time-window conflict check
   const memIds=ids.filter(id=>{const e=pubEquipment.find(x=>x.id===id);return e&&(e.cards||[]).length>0;});
   const wrap=document.getElementById('ub-card-assign-wrap');
@@ -697,6 +788,8 @@ async function submitUBorrow(){
   // Memory cards: "不指定" is a valid final choice — members may submit with zero
   // cards chosen; staff will assign the physical card later. Whatever IS chosen is
   // still validated server-side (existence/availability/no-conflict/no-duplicate).
+  const lensPairs=[];
+  Object.keys(uLensPair).forEach(cid=>uLensPair[cid].forEach(l=>{if(l)lensPairs.push({cameraId:cid,lensId:l});}));
   const eqItems=Object.entries(uSelectedEq).map(([id,qty])=>{
     const e=pubEquipment.find(x=>x.id===id);
     const cards=(uAssignedCards[id]||[]).filter(Boolean);
@@ -706,14 +799,14 @@ async function submitUBorrow(){
   const btn=document.getElementById('ub-submit-btn');
   if(btn)btn.disabled=true;
   try{
-    const d=await cloudJson('/api/member/submit',{method:'POST',body:JSON.stringify({name,dept,sid,phone,email,cat,taskName,start,end,note,equipment:eqItems,collabs})});
+    const d=await cloudJson('/api/member/submit',{method:'POST',body:JSON.stringify({name,dept,sid,phone,email,cat,taskName,start,end,note,equipment:eqItems,collabs,lensPairs})});
     // Update local public records cache
     if(d.publicRecords){
       const map=new Map(pubRecords.map(r=>[r.id,r]));
       d.publicRecords.forEach(r=>map.set(r.id,r));
       pubRecords=[...map.values()];
     }
-    uSelectedEq={};uAssignedCards={};
+    uSelectedEq={};uAssignedCards={};uLensPair={};uAutoLens={};
     ['ub-name','ub-dept','ub-sid','ub-phone','ub-email','ub-note','ub-task-name'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
     document.getElementById('ub-cat').value='';
     document.getElementById('ub-collab-list').innerHTML='';

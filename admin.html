@@ -688,6 +688,13 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
         <select id="eq-location"><option value="">未指定</option></select>
       </div>
     </div>
+    <div class="inline-form">
+      <div><label>🔭 鏡頭配對角色</label>
+        <select id="eq-role" onchange="onEqRoleChange()"><option value="">不參與配對</option><option value="camera">📷 相機（機身）</option><option value="lens">🔭 鏡頭</option></select></div>
+      <div><label>卡口（接環）</label><input type="text" id="eq-mount" placeholder="例：Sony E、Canon RF、EF、PL"></div>
+    </div>
+    <div id="eq-altmount-wrap" style="display:none"><label>相機另外可裝的卡口（轉接環） <span class="text-muted" style="font-size:10px">用逗號分開，例：EF, Sony A</span></label><input type="text" id="eq-altmounts"></div>
+    <div class="text-muted" style="font-size:11px;margin:2px 0 6px">設好「角色」與「卡口」後，借用端選了相機就能挑相容的鏡頭；鏡頭可單獨借、相機也可單獨借。</div>
     <label>財產歸屬</label><input type="text" id="eq-ownership" placeholder="例：社團、林○○">
     <label>備註 / 狀態說明</label>
     <textarea id="eq-note" rows="2" style="resize:vertical" placeholder="例：鏡頭有輕微霉斑"></textarea>
@@ -1775,6 +1782,8 @@ function renderRecords(){
       const assignBtn=!isRet&&hasCardNums?`<button class="btn btn-sm" style="font-size:10px;padding:2px 6px;margin-left:4px;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe" onclick="openCardAssign('${r.id}','${e.id}')">🎴卡號</button>`:'';
       return`<div style="${isRet&&!canToggle?'text-decoration:line-through;color:#9ca3af':''}">• <span style="${isRet&&canToggle?'text-decoration:line-through;color:#9ca3af':''}">${e.name}×${e.qty}</span>${cardStr}${assignBtn}</div>`;
     }).join('');
+    const pairNames=(r.lensPairs||[]).map(pr=>{const c=(r.equipment||[]).find(x=>x.id===pr.cameraId),l=(r.equipment||[]).find(x=>x.id===pr.lensId);return c&&l?escHtml(c.name)+' ＋ '+escHtml(l.name):'';}).filter(Boolean);
+    const pairHtml=pairNames.length?`<div style="font-size:11px;color:#3730a3;margin-top:2px">🔭 搭配：${pairNames.join('、')}</div>`:'';
     const actionBtns=r.cs==='pending'
       ?`<button class="btn btn-sm btn-success" onclick="openApprove('${r.id}')">審核</button>`
       :r.cs==='rejected'?`<button class="btn btn-sm btn-success" onclick="openApprove('${r.id}')">重新審核</button>`
@@ -1787,7 +1796,7 @@ function renderRecords(){
         ${(r.collabs||[]).filter(c=>c&&(c.name||c.sid)).length?`<div style="font-size:11px;color:#1d4ed8;margin-top:4px">👥 共同：${(r.collabs||[]).filter(c=>c&&(c.name||c.sid)).map(c=>escHtml(c.name||'')+(c.sid?`（${escHtml(c.sid)}）`:'')).join('、')}</div>`:''}
         ${(r.note||'').trim()?`<div style="font-size:11px;color:#6b7280;margin-top:4px;white-space:pre-wrap;background:#f9fafb;border-radius:5px;padding:3px 6px">📝 ${escHtml(r.note)}</div>`:''}
       </td>
-      <td style="font-size:11px;max-width:180px">${eqHtml}<br>
+      <td style="font-size:11px;max-width:180px">${eqHtml}${pairHtml}<br>
         <button class="btn btn-sm" style="margin-top:3px;font-size:11px" onclick="openEditRecEq('${r.id}')">✏️ 修改器材</button>
       </td>
       <td style="font-size:11px;white-space:nowrap">${fmtDate(r.start)}</td>
@@ -2478,6 +2487,23 @@ function populateLocSelect(selId,current){
 // Working copy of cards while modal is open
 let _eqCardsWorking=[];
 
+// ── 相機 × 鏡頭 配對（與借用端、伺服器同一套規則）──
+function eqRole(e){
+  if(e.role!==undefined&&e.role!==null)return e.role;
+  const t=e.type||'';
+  if(/相機|機身|camera/i.test(t))return'camera';
+  if(/鏡頭|lens/i.test(t))return'lens';
+  return'';
+}
+function onEqRoleChange(){
+  document.getElementById('eq-altmount-wrap').style.display=document.getElementById('eq-role').value==='camera'?'block':'none';
+}
+function loadEqPairFields(e){
+  document.getElementById('eq-role').value=e?eqRole(e):'';
+  document.getElementById('eq-mount').value=(e&&e.mount)||'';
+  document.getElementById('eq-altmounts').value=((e&&e.altMounts)||[]).join(', ');
+  onEqRoleChange();
+}
 function onEqTypeChange(){
   const type=document.getElementById('eq-type').value;
   document.getElementById('eq-card-section').style.display=type==='記憶卡'?'block':'none';
@@ -2529,6 +2555,7 @@ function openAddEq(){
   document.getElementById('eq-usableQty').value='1';
   renderEqTypeOptions(eqTypes[0]||'相機');document.getElementById('eq-eqStatus').value='available';
   document.getElementById('eq-ownership').value='';document.getElementById('eq-note').value='';
+  loadEqPairFields(null);
   _eqCardsWorking=[];
   document.getElementById('eq-card-section').style.display='none';
   renderCardList();
@@ -2552,6 +2579,7 @@ function openEditEq(id){
   document.getElementById('eq-usableQty').value=(e.usableQty!=null?e.usableQty:e.qty);
   renderEqTypeOptions(e.type);document.getElementById('eq-eqStatus').value=e.eqStatus||'available';
   document.getElementById('eq-ownership').value=e.ownership||'';document.getElementById('eq-note').value=e.note||'';
+  loadEqPairFields(e);
   // Load cards: prefer e.cards, fallback to cardNumbers migration
   if(e.cards&&e.cards.length){
     _eqCardsWorking=e.cards.map(c=>({number:c.number,status:c.status||'available'}));
@@ -2597,12 +2625,15 @@ async function saveEquipment(){
   if(isNaN(usableQty)||usableQty<0)usableQty=qty;
   if(usableQty>qty)usableQty=qty; // usableQty cannot exceed total qty
 
+  const role=document.getElementById('eq-role').value;
+  const mount=document.getElementById('eq-mount').value.trim();
+  const altMounts=role==='camera'?document.getElementById('eq-altmounts').value.split(/[,，、]/).map(x=>x.trim()).filter(Boolean):[];
   const editId=document.getElementById('eq-edit-id').value;
   if(editId){
     const e=equipment.find(x=>x.id===editId);
     if(e){
       const oldType=e.type;
-      Object.assign(e,{name,type,qty,usableQty,eqStatus,location,ownership,note,cardNumbers,cards,allow:eqStatus==='disabled'?[]:allow});
+      Object.assign(e,{name,type,qty,usableQty,eqStatus,location,ownership,note,cardNumbers,cards,role,mount,altMounts,allow:eqStatus==='disabled'?[]:allow});
       if(oldType!==type){
         equipment.splice(equipment.indexOf(e),1);
         const li=equipment.map(x=>x.type).lastIndexOf(type);
@@ -2610,7 +2641,7 @@ async function saveEquipment(){
       }
     }
   }else{
-    const newE={id:'e'+Date.now(),name,type,qty,usableQty,eqStatus,location,ownership,note,cardNumbers,cards,allow:eqStatus==='disabled'?[]:allow};
+    const newE={id:'e'+Date.now(),name,type,qty,usableQty,eqStatus,location,ownership,note,cardNumbers,cards,role,mount,altMounts,allow:eqStatus==='disabled'?[]:allow};
     const li=equipment.map(x=>x.type).lastIndexOf(type);
     equipment.splice(li>=0?li+1:equipment.length,0,newE);
     if(!catOrder.includes(type)){catOrder.push(type);await apiPut('catOrder',catOrder);}
