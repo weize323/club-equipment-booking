@@ -411,7 +411,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
       <select id="mem-semester" onchange="setSemView('memSemester',this.value)" title="學期" style="width:auto;padding:6px 9px;border:1px solid #d1d5db;border-radius:7px;font-size:12px;outline:none;font-family:inherit"></select>
       <button type="button" class="btn btn-sm" onclick="openImportModal()">📥 匯入社員（Excel）</button>
       <button type="button" class="btn btn-sm" onclick="openSemesterModal()">🗓 學期管理</button>
-      <button type="button" class="btn btn-sm" onclick="openLeaveHistory()">📋 退出紀錄</button>
+      <button type="button" class="btn btn-sm" onclick="openLeaveHistory()">📋 加入／退出紀錄</button>
       <button type="button" class="btn btn-sm" onclick="toggleMemberColPanel()">⚙️ 顯示欄位</button></div>
     </div>
     <div id="member-col-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid #f0f0f0"></div>
@@ -759,9 +759,9 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 </div>
 <div class="modal-bg" id="modal-leave">
   <div class="modal" style="width:640px">
-    <h3>📋 社員退出紀錄</h3>
-    <p class="text-muted" style="font-size:12px;margin-bottom:8px">曾在某學期名單、之後學期不在名單的社員都會列在這裡；退出後資料與累積場次都保留，可按「加回」。</p>
-    <input type="text" id="lv-search" placeholder="搜尋姓名／學號" oninput="renderLeaveHistory()" style="margin-bottom:6px">
+    <h3>📋 社員加入／退出紀錄</h3>
+    <p class="text-muted" style="font-size:12px;margin-bottom:8px">記錄每位社員何時加入、退出、加回與原因（退出時按「本學期退出」會詢問原因，也能事後補填）。退出後資料與累積場次都保留。</p>
+    <div style="display:flex;gap:6px;margin-bottom:6px"><select id="lv-type" onchange="renderLeaveHistory()" style="width:auto"><option value="leave">只看退出</option><option value="join">只看加入／加回</option><option value="all">全部異動</option></select><input type="text" id="lv-search" placeholder="搜尋姓名／學號／原因" oninput="renderLeaveHistory()"></div>
     <div id="lv-body" style="max-height:380px;overflow:auto"></div>
     <div class="modal-footer"><button class="btn" onclick="closeModal('modal-leave')">關閉</button></div>
   </div>
@@ -1190,38 +1190,46 @@ function memInView(m,view){
   if(view==='left')return !ms.includes(currentSemester);
   return ms.includes(semKey(view));
 }
-// 退出紀錄：由各學期名單推算（上一學期在、這學期不在＝退出），並附上按鈕操作的實際時間
-function leaveEvents(){
+// 社員異動紀錄（加入／退出／加回）：優先用實際按鈕紀錄；舊資料沒有紀錄的，用學期名單與建立時間推算（標「推算」）
+function memberEvents(){
   const out=[];
   members.forEach(m=>{
+    const log=(m.leaveLog||[]).map(l=>({...l,m,real:true}));
+    out.push(...log);
+    if(!log.some(l=>l.type==='join')){
+      const t=/^m(\d{12,})/.exec(m.id);
+      const first=(m.semesters||[])[0]||semesters[0]&&semesters[0].id;
+      out.push({type:'join',semester:first,at:t?new Date(parseInt(t[1],10)).toISOString():null,reason:'',m,real:false});
+    }
     const ms=m.semesters||[];
-    const log=m.leaveLog||[];
     for(let i=1;i<semesters.length;i++){
       const prev=semesters[i-1],s=semesters[i];
-      if(ms.includes(prev.id)&&!ms.includes(s.id)){
-        const lg=log.filter(l=>l.type==='leave'&&l.semester===s.id).pop();
-        out.push({m,from:prev.id,sem:s.id,at:lg?lg.at:s.startedAt,rejoined:false});
-      }
-    }
-    // 目前學期內按「退出」但資料仍在名單（理論上不會發生）與「加回」記錄略過
-    const lastLeaveInCur=log.filter(l=>l.semester===currentSemester).pop();
-    if(!ms.includes(currentSemester)&&ms.length&&semesters.length===1){
-      out.push({m,from:semesters[0].id,sem:currentSemester,at:lastLeaveInCur?lastLeaveInCur.at:null,rejoined:false});
+      if(ms.includes(prev.id)&&!ms.includes(s.id)&&!log.some(l=>l.type==='leave'&&l.semester===s.id))
+        out.push({type:'leave',semester:s.id,at:s.startedAt,reason:'',m,real:false});
     }
   });
   return out.sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
 }
-function openLeaveHistory(){document.getElementById('lv-search').value='';renderLeaveHistory();openModal('modal-leave');}
+const EV_LABEL={join:'加入',leave:'退出',rejoin:'加回'};
+function openLeaveHistory(){document.getElementById('lv-search').value='';document.getElementById('lv-type').value='leave';renderLeaveHistory();openModal('modal-leave');}
 function renderLeaveHistory(){
   const q=(document.getElementById('lv-search').value||'').toLowerCase();
-  const gone=members.filter(m=>(m.semesters||[]).length&&!(m.semesters||[]).includes(currentSemester));
-  const evs=leaveEvents();
-  const rows=gone.filter(m=>!q||m.name.toLowerCase().includes(q)||String(m.sid||'').toLowerCase().includes(q)).map(m=>{
-    const ev=evs.filter(e=>e.m.id===m.id)[0];
-    const att=(m.semesters||[]).map(id=>semName(id)).join('、');
-    return `<tr><td>${escHtml(m.name)}</td><td>${escHtml(m.sid||'—')}</td><td>${escHtml(att)}</td><td>${ev?escHtml(semName(ev.sem))+'起不在名單':'本學期退出'}${ev&&ev.at?'<br><span class="text-muted" style="font-size:11px">'+fmtCreated(ev.at)+'</span>':''}</td><td>已累積 ${m.taskCount||0} 場</td><td><button class="btn btn-sm btn-success" onclick="toggleMemberSemester('${m.id}',true).then(renderLeaveHistory)">加回</button></td></tr>`;
+  const t=document.getElementById('lv-type').value;
+  const evs=memberEvents().filter(e=>(t==='all'||(t==='leave'?e.type==='leave':e.type!=='leave'))&&
+    (!q||e.m.name.toLowerCase().includes(q)||String(e.m.sid||'').toLowerCase().includes(q)||(e.reason||'').toLowerCase().includes(q)));
+  const rows=evs.map(e=>{
+    const color=e.type==='leave'?'#b91c1c':'#166534';
+    const when=e.at?fmtCreated(e.at)+(e.real?'':' <span class="text-muted" style="font-size:10px">（推算）</span>'):'<span class="text-muted">時間不明</span>';
+    const reason=e.real?`${e.reason?escHtml(e.reason):'<span class="text-muted">（未填）</span>'} <a href="#" style="font-size:11px" onclick="editLogReason('${e.m.id}','${e.at}');return false">${e.reason?'修改':'補填'}</a>`:'<span class="text-muted">—</span>';
+    return `<tr><td style="white-space:nowrap">${when}</td><td>${escHtml(e.m.name)}<div class="text-muted" style="font-size:11px">${escHtml(e.m.sid||'')}</div></td><td style="color:${color};font-weight:600">${EV_LABEL[e.type]}</td><td>${escHtml(semName(e.semester))}</td><td>${reason}</td></tr>`;
   }).join('');
-  document.getElementById('lv-body').innerHTML=rows?`<table><thead><tr><th>姓名</th><th>學號</th><th>待過的學期</th><th>退出時間</th><th>累積</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<div style="text-align:center;padding:24px;color:#9ca3af">目前沒有退出的社員</div>';
+  document.getElementById('lv-body').innerHTML=rows?`<table><thead><tr><th>時間</th><th>社員</th><th>異動</th><th>學期</th><th>原因</th></tr></thead><tbody>${rows}</tbody></table>`:'<div style="text-align:center;padding:24px;color:#9ca3af">沒有符合的紀錄</div>';
+}
+async function editLogReason(id,at){
+  const m=members.find(x=>x.id===id);const e=(m.leaveLog||[]).find(l=>l.at===at);
+  const r=prompt('原因：',e?e.reason||'':'');if(r===null)return;
+  try{const d=await api(`/api/admin/members/${id}/log-reason`,{method:'POST',body:JSON.stringify({at,reason:r})});
+    const i=members.findIndex(x=>x.id===id);if(i>=0)members[i]=d.member;renderLeaveHistory();}catch(err){alert('儲存失敗：'+err.message);}
 }
 function openSemesterModal(){
   renderSemesterModal();openModal('modal-semester');
@@ -1255,8 +1263,10 @@ async function startNewSemester(){
   }catch(e){alert('開始新學期失敗：'+e.message);}
 }
 async function toggleMemberSemester(id,active){
+  let reason='';
+  if(!active){const r=prompt('退出原因（可留空，之後也能補填）：','');if(r===null)return;reason=r;}
   try{
-    const d=await api(`/api/admin/members/${id}/semester`,{method:'POST',body:JSON.stringify({active})});
+    const d=await api(`/api/admin/members/${id}/semester`,{method:'POST',body:JSON.stringify({active,reason})});
     const i=members.findIndex(x=>x.id===id);if(i>=0)members[i]=d.member;
     renderMembers();
   }catch(e){alert('操作失敗：'+e.message);}
@@ -2402,7 +2412,7 @@ function renderMembers(){
       <td>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
           ${officerBtn}
-          ${(m.semesters||[]).includes(currentSemester)?`<button class="btn btn-sm" title="本學期退出：資料與累積場次都保留" onclick="if(confirm('把「'+${JSON.stringify('X')}.replace('X',this.dataset.n)+'」標記為本學期退出？（資料與累積場次都保留，可隨時加回）'))toggleMemberSemester('${m.id}',false)" data-n="${escHtml(m.name)}">本學期退出</button>`:`<button class="btn btn-sm btn-success" onclick="toggleMemberSemester('${m.id}',true)">加回本學期</button>`}
+          ${(m.semesters||[]).includes(currentSemester)?`<button class="btn btn-sm" title="本學期退出：資料與累積場次都保留" onclick="toggleMemberSemester('${m.id}',false)">本學期退出</button>`:`<button class="btn btn-sm btn-success" onclick="toggleMemberSemester('${m.id}',true)">加回本學期</button>`}
           <button class="btn btn-sm" onclick="addTask('${m.id}')">+任務</button>
           <button class="btn btn-sm btn-danger" onclick="removeTask('${m.id}')">−任務</button>
           ${avail>0?`<button class="btn btn-sm btn-purple" onclick="redeemTask('${m.id}')">兌換</button>`:''}

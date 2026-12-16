@@ -1233,7 +1233,8 @@ const server=http.createServer(async(req,res)=>{
         email:String(b.email||'').trim(),
         isOfficer:!!b.isOfficer,
         taskCount:0,
-        semesters:[db.currentSemester]
+        semesters:[db.currentSemester],
+        leaveLog:[{type:'join',semester:db.currentSemester,at:new Date().toISOString(),reason:''}]
       };
       db.members.push(mem);
       writeDB(db);
@@ -1279,7 +1280,19 @@ const server=http.createServer(async(req,res)=>{
       if(b.active)cur.add(sid);else cur.delete(sid);
       const was=(mem.semesters||[]).includes(sid);
       mem.semesters=[...cur];
-      if(was!==!!b.active)mem.leaveLog=[...(mem.leaveLog||[]),{type:b.active?'rejoin':'leave',semester:sid,at:new Date().toISOString()}];
+      if(was!==!!b.active)mem.leaveLog=[...(mem.leaveLog||[]),{type:b.active?'rejoin':'leave',semester:sid,at:new Date().toISOString(),reason:String(b.reason||'').trim().slice(0,300)}];
+      writeDB(db);
+      return json(res,200,{ok:true,member:mem});
+    }
+    // 補寫／修改某筆異動的原因（以該筆的時間 at 辨識）
+    if(m==='POST'&&p.match(/^\/api\/admin\/members\/[^/]+\/log-reason$/)){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const mem=db.members.find(x=>x.id===p.split('/')[4]);
+      const b=await bodyJSON(req);
+      if(!mem)return json(res,404,{error:'社員不存在'});
+      const e=(mem.leaveLog||[]).find(l=>l.at===b.at);
+      if(!e)return json(res,404,{error:'找不到這筆異動（推算的紀錄請先按退出/加回產生）'});
+      e.reason=String(b.reason||'').trim().slice(0,300);
       writeDB(db);
       return json(res,200,{ok:true,member:mem});
     }
@@ -1301,14 +1314,14 @@ const server=http.createServer(async(req,res)=>{
           const fillKeys=['dept','phone','email'].filter(k=>f[k]&&!String(mem[k]||'').trim());
           if(inCur&&!fillKeys.length){res2.already++;res2.preview.push({name,status:'已在本學期名單'});continue;}
           if(!b.dryRun){
-            if(!inCur)mem.semesters=[...(mem.semesters||[]),cur];
+            if(!inCur){mem.semesters=[...(mem.semesters||[]),cur];mem.leaveLog=[...(mem.leaveLog||[]),{type:'rejoin',semester:cur,at:new Date().toISOString(),reason:'Excel 匯入'}];}
             fillKeys.forEach(k=>{mem[k]=f[k];});
           }
           if(!inCur)res2.joined++;
           res2.filled+=fillKeys.length;
           res2.preview.push({name,status:inCur?'補齊空白欄位':'加入本學期（原有社員）'});
         }else{
-          if(!b.dryRun)db.members.push({id:'m'+Date.now()+'_'+(n++),name,dept:f.dept,sid,phone:f.phone,email:f.email,isOfficer:false,taskCount:0,semesters:[cur]});
+          if(!b.dryRun)db.members.push({id:'m'+Date.now()+'_'+(n++),name,dept:f.dept,sid,phone:f.phone,email:f.email,isOfficer:false,taskCount:0,semesters:[cur],leaveLog:[{type:'join',semester:cur,at:new Date().toISOString(),reason:'Excel 匯入'}]});
           res2.created++;res2.preview.push({name,status:'新增社員'});
         }
       }
