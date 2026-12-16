@@ -269,6 +269,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
   <button class="nav-btn" onclick="showPage('members')">社員管理</button>
   <button class="nav-btn" onclick="showPage('equipment')">器材管理</button>
   <button class="nav-btn" onclick="showPage('stats')">統計</button>
+  <button class="nav-btn" onclick="showPage('feedback')">回饋<span id="fb-badge" style="display:none;background:#ef4444;color:#fff;border-radius:9px;font-size:10px;padding:0 6px;margin-left:4px"></span></button>
   <button class="nav-btn" onclick="showPage('settings')">設定</button>
   <span id="admin-badge">管理員</span><button class="nav-btn" onclick="adminLogout()" style="color:#f87171;margin-left:8px">登出</button>
 </div>
@@ -505,6 +506,30 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 </div>
 
 <!-- PAGE: 統計 -->
+<div class="page" id="page-feedback">
+  <div class="section-header"><h2>使用者回饋</h2></div>
+  <div class="card" style="margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="card-title" style="margin:0">回饋區設定（借用頁面右下角的按鈕）</div>
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('fb-settings').style.display=document.getElementById('fb-settings').style.display==='none'?'block':'none'">⚙️ 展開／收合</button>
+    </div>
+    <div id="fb-settings" style="display:none;margin-top:10px">
+      <label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="fbs-enabled" style="width:auto"> 開放使用者填寫回饋（取消勾選則借用頁不顯示按鈕）</label>
+      <div class="inline-form" style="margin-top:8px"><div><label>按鈕文字</label><input type="text" id="fbs-btn" maxlength="12"></div><div><label>視窗標題</label><input type="text" id="fbs-title" maxlength="30"></div></div>
+      <label style="margin-top:8px">說明文字</label><textarea id="fbs-intro" rows="2" maxlength="300"></textarea>
+      <label style="margin-top:8px">回饋類型（一行一個，順序即顯示順序）</label><textarea id="fbs-cats" rows="4"></textarea>
+      <label style="display:flex;align-items:center;gap:6px;font-weight:400;margin-top:8px"><input type="checkbox" id="fbs-contact" style="width:auto"> 顯示「姓名／聯絡方式」選填欄位（方便我回覆；不填就是匿名）</label>
+      <button type="button" class="btn btn-primary" style="margin-top:10px" onclick="saveFeedbackSettings()">儲存設定</button>
+    </div>
+  </div>
+  <div class="rec-toolbar"><div class="rt-row"><div class="rt-group">
+    <select id="fb-filter" onchange="renderFeedback()"><option value="open">未處理（新＋已讀）</option><option value="new">🆕 新回饋</option><option value="read">👀 已讀</option><option value="done">✅ 已處理</option><option value="all">全部</option></select>
+    <select id="fb-cat" onchange="renderFeedback()"></select>
+    <div class="rt-search" style="min-width:180px"><span>🔍</span><input type="text" id="fb-q" placeholder="搜尋內容" oninput="renderFeedback()"></div>
+  </div><span class="text-muted" id="fb-count" style="font-size:12px"></span></div></div>
+  <div id="fb-list"></div>
+</div>
+
 <div class="page" id="page-stats">
   <div class="section-header"><h2>器材借用統計</h2></div>
   <div class="card">
@@ -1393,12 +1418,65 @@ function showTaskLookup(id){
     <div style="font-size:12px;margin-bottom:6px">拍攝人員共 <strong>${people.length}</strong> 位</div>
     <table><thead><tr><th>姓名</th><th>學號</th><th>身分</th><th>狀態</th></tr></thead><tbody>${people.map(p=>`<tr><td>${escHtml(p.name)}</td><td>${escHtml(p.sid||'—')}</td><td>${p.role}</td><td>${p.status==='pending'?'<span class="badge badge-pending">審核中</span>':'已通過'}</td></tr>`).join('')}</tbody></table>`;
 }
+// ═══ 使用者回饋 ═══
+let fbItems=[],fbSettings={};
+const FB_ST={new:['🆕 新','#fee2e2','#b91c1c'],read:['👀 已讀','#fef3c7','#92400e'],done:['✅ 已處理','#dcfce7','#166534']};
+async function loadFeedback(){
+  try{const d=await api('/api/admin/feedback');fbItems=d.items||[];fbSettings=d.settings||{};}catch(e){alert('讀取回饋失敗：'+e.message);return;}
+  const s=fbSettings;
+  document.getElementById('fbs-enabled').checked=s.enabled!==false;
+  document.getElementById('fbs-btn').value=s.btnLabel||'';document.getElementById('fbs-title').value=s.title||'';
+  document.getElementById('fbs-intro').value=s.intro||'';document.getElementById('fbs-cats').value=(s.categories||[]).join('\n');
+  document.getElementById('fbs-contact').checked=s.askContact!==false;
+  const cs=document.getElementById('fb-cat');const cur=cs.value;
+  const cats=[...new Set([...(s.categories||[]),...fbItems.map(x=>x.category).filter(Boolean)])];
+  cs.innerHTML='<option value="all">全部類型</option>'+cats.map(c=>`<option>${escHtml(c)}</option>`).join('');cs.value=cats.includes(cur)?cur:'all';
+  renderFeedback();
+}
+function updateFbBadge(){
+  const n=fbItems.filter(x=>x.status==='new').length;const b=document.getElementById('fb-badge');
+  if(b){b.textContent=n;b.style.display=n?'inline-block':'none';}
+}
+function renderFeedback(){
+  updateFbBadge();
+  const f=document.getElementById('fb-filter').value,c=document.getElementById('fb-cat').value,q=(document.getElementById('fb-q').value||'').toLowerCase();
+  const list=fbItems.slice().reverse().filter(x=>(f==='all'||(f==='open'?x.status!=='done':x.status===f))&&(c==='all'||x.category===c)&&(!q||(x.message+x.name+x.contact+(x.note||'')).toLowerCase().includes(q)));
+  document.getElementById('fb-count').textContent=`共 ${fbItems.length} 則，新回饋 ${fbItems.filter(x=>x.status==='new').length} 則`;
+  document.getElementById('fb-list').innerHTML=list.length?list.map(x=>{
+    const st=FB_ST[x.status]||FB_ST.new;
+    return `<div class="card" style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;margin-bottom:6px">
+        <span><span class="badge" style="background:${st[1]};color:${st[2]}">${st[0]}</span> <span class="badge" style="background:#e0e7ff;color:#3730a3">${escHtml(x.category||'未分類')}</span> <span class="text-muted">${fmtCreated(x.createdAt)}</span></span>
+        <span class="text-muted">${x.name||x.contact?escHtml([x.name,x.contact].filter(Boolean).join('・')):'匿名'}</span></div>
+      <div style="white-space:pre-wrap;font-size:14px;line-height:1.55">${escHtml(x.message)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
+        <select onchange="setFeedback('${x.id}',{status:this.value})" style="width:auto;padding:5px 8px;font-size:12px"><option value="new" ${x.status==='new'?'selected':''}>標為新</option><option value="read" ${x.status==='read'?'selected':''}>標為已讀</option><option value="done" ${x.status==='done'?'selected':''}>標為已處理</option></select>
+        <input type="text" value="${escHtml(x.note||'')}" placeholder="我的備註（只有管理員看得到），離開欄位自動儲存" maxlength="500" onchange="setFeedback('${x.id}',{note:this.value})" style="flex:1;min-width:180px;padding:5px 8px;font-size:12px">
+        <button class="btn btn-sm btn-danger" onclick="delFeedback('${x.id}')">刪除</button></div></div>`;
+  }).join(''):'<div style="text-align:center;padding:36px;color:#9ca3af">沒有符合的回饋</div>';
+}
+async function setFeedback(id,body){
+  try{const d=await api('/api/admin/feedback/'+id,{method:'POST',body:JSON.stringify(body)});
+    const i=fbItems.findIndex(x=>x.id===id);if(i>=0)fbItems[i]=d.item;
+    if(body.status!==undefined)renderFeedback();else updateFbBadge();}catch(e){alert('儲存失敗：'+e.message);}
+}
+async function delFeedback(id){
+  if(!confirm('確定刪除這則回饋？刪除後無法復原。'))return;
+  try{await api('/api/admin/feedback/'+id,{method:'DELETE'});fbItems=fbItems.filter(x=>x.id!==id);renderFeedback();}catch(e){alert('刪除失敗：'+e.message);}
+}
+async function saveFeedbackSettings(){
+  const value={enabled:document.getElementById('fbs-enabled').checked,btnLabel:document.getElementById('fbs-btn').value,title:document.getElementById('fbs-title').value,
+    intro:document.getElementById('fbs-intro').value,categories:document.getElementById('fbs-cats').value.split('\n'),askContact:document.getElementById('fbs-contact').checked};
+  try{await api('/api/admin/feedback-settings',{method:'PUT',body:JSON.stringify({value})});await loadFeedback();alert('已儲存，借用頁面重新整理後生效');}catch(e){alert('儲存失敗：'+e.message);}
+}
+async function initFbBadge(){try{const d=await api('/api/admin/feedback');fbItems=d.items||[];updateFbBadge();}catch(e){}}
 async function loadAdminState(){
   const d=await api('/api/admin/state');
   records=d.records||[];members=d.members||[];equipment=d.equipment||[];
   emailSettings=d.emailSettings||{};placeholders=d.placeholders||{};
   locations=d.locations||[];catOrder=d.catOrder||[];categories=d.categories||[];eqTypes=d.eqTypes||[];redeemThreshold=d.redeemThreshold||3;uiPrefs=d.uiPrefs||{};semesters=d.semesters||[];currentSemester=d.currentSemester||'';
   renderSemesterSelects();
+  initFbBadge();
   refreshMemberDatalist();
   renderCatDropdowns();renderEqTypeOptions();renderEqTypeTabs();
   initPage();
@@ -1413,10 +1491,11 @@ function showPage(p){
   document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
   document.getElementById('page-'+p).classList.add('active');
-  const idx=['borrow','records','members','equipment','stats','settings'].indexOf(p);
+  const idx=['borrow','records','members','equipment','stats','feedback','settings'].indexOf(p);
   if(idx>=0)document.querySelectorAll('.nav-btn')[idx].classList.add('active');
   if(p==='records')renderRecords();
   if(p==='members')renderMembers();
+  if(p==='feedback')loadFeedback();
   if(p==='equipment')renderEquipment();
   if(p==='stats')renderStats();
 }

@@ -58,6 +58,17 @@ input:focus,select:focus{border-color:#3b82f6}
 .eq-status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
 .dot-available{background:#10b981}.dot-inuse{background:#f59e0b}
 .dot-repairing{background:#ef4444}.dot-lost,.dot-disabled{background:#d1d5db}
+#fb-fab{position:fixed;right:16px;bottom:16px;z-index:900;background:#1d4ed8;color:#fff;border:none;border-radius:24px;padding:10px 16px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(29,78,216,.35);font-family:inherit;display:none}
+#fb-fab:hover{background:#1e40af}
+#fb-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:none;align-items:center;justify-content:center;padding:16px}
+#fb-bg.open{display:flex}
+#fb-box{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:460px;max-height:92vh;overflow:auto}
+#fb-box h3{margin:0 0 6px;font-size:17px}#fb-box p{margin:0 0 12px;font-size:13px;color:#6b7280}
+#fb-box label{display:block;font-size:12px;font-weight:600;color:#374151;margin:10px 0 4px}
+#fb-box select,#fb-box input,#fb-box textarea{width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;font-family:inherit;box-sizing:border-box}
+#fb-box .fb-btns{display:flex;gap:8px;margin-top:14px}
+#fb-box .fb-btns button{flex:1;padding:9px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit}
+#fb-box .fb-btns .fb-send{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
 </style>
 </head>
 <body>
@@ -862,6 +873,46 @@ function refreshMemberHint(){
 
 // Init
 loadPublicState();
+</script>
+<button type="button" id="fb-fab" onclick="openFeedback()">💬 意見回饋</button>
+<div id="fb-bg" onclick="if(event.target===this)closeFeedback()"><div id="fb-box">
+  <h3 id="fb-title">意見回饋</h3><p id="fb-intro"></p>
+  <div id="fb-form">
+    <label>類型</label><select id="fb-category"></select>
+    <label>想告訴我們的事 *</label><textarea id="fb-message" rows="5" maxlength="2000" placeholder="請描述你遇到的情況或想要的功能…"></textarea>
+    <div id="fb-contact-wrap"><label>姓名／聯絡方式（選填，不填就是匿名）</label><input type="text" id="fb-contact" maxlength="80" placeholder="想收到回覆可留 Email 或 IG"></div>
+    <input type="text" id="fb-website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px" aria-hidden="true">
+    <div class="fb-btns"><button type="button" onclick="closeFeedback()">取消</button><button type="button" class="fb-send" id="fb-send" onclick="sendFeedback()">送出</button></div>
+  </div>
+  <div id="fb-done" style="display:none;text-align:center;padding:20px 0"><div style="font-size:34px">🙏</div><div style="font-weight:600;margin:8px 0">謝謝你的回饋！</div><div style="font-size:13px;color:#6b7280">我們會用它來讓系統更好用。</div><div class="fb-btns"><button type="button" onclick="closeFeedback()">關閉</button></div></div>
+</div></div>
+<script>
+let fbCfg=null;
+async function initFeedback(){
+  try{fbCfg=await (await fetch('/api/feedback-config')).json();}catch(e){return;}
+  if(!fbCfg||fbCfg.enabled===false)return;
+  const f=document.getElementById('fb-fab');f.textContent='💬 '+(fbCfg.btnLabel||'意見回饋');f.style.display='block';
+  document.getElementById('fb-title').textContent=fbCfg.title||'意見回饋';
+  document.getElementById('fb-intro').textContent=fbCfg.intro||'';
+  document.getElementById('fb-category').innerHTML=(fbCfg.categories||[]).map(c=>'<option>'+c.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');
+  document.getElementById('fb-contact-wrap').style.display=fbCfg.askContact===false?'none':'block';
+}
+function openFeedback(){document.getElementById('fb-form').style.display='block';document.getElementById('fb-done').style.display='none';document.getElementById('fb-bg').classList.add('open');}
+function closeFeedback(){document.getElementById('fb-bg').classList.remove('open');}
+async function sendFeedback(){
+  const message=document.getElementById('fb-message').value.trim();
+  if(message.length<3){alert('請至少輸入 3 個字');return;}
+  const btn=document.getElementById('fb-send');btn.disabled=true;
+  try{
+    const r=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:document.getElementById('fb-category').value,message,contact:document.getElementById('fb-contact').value,website:document.getElementById('fb-website').value})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){alert(d.error||'送出失敗，請稍後再試');btn.disabled=false;return;}
+    document.getElementById('fb-message').value='';document.getElementById('fb-contact').value='';
+    document.getElementById('fb-form').style.display='none';document.getElementById('fb-done').style.display='block';
+  }catch(e){alert('送出失敗，請檢查網路後再試');}
+  btn.disabled=false;
+}
+initFeedback();
 </script>
 </body>
 </html>

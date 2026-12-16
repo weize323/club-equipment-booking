@@ -168,9 +168,12 @@ const DEFAULT_CATEGORIES=[
 // initialDB() by accident (a bad Volume mount, a permissions glitch, disk hiccup, etc).
 const ALLOW_INITIAL_DB = process.env.ALLOW_INITIAL_DB === 'true';
 
+const DEFAULT_FEEDBACK_SETTINGS={enabled:true,btnLabel:'意見回饋',title:'意見回饋',intro:'使用上遇到問題、或有想要的功能，都歡迎告訴我們，幫助系統越來越好用！',categories:['功能建議','發現問題','使用體驗','其他'],askContact:true};
+function getFeedbackSettings(){return {...DEFAULT_FEEDBACK_SETTINGS,...(db.feedbackSettings||{})};}
+const _fbHits=new Map();
 function initialDB(){
   return {version:4,password:makePw(process.env.ADMIN_PASSWORD||'admin123'),
-    records:[],semesters:[{id:"s1",name:"初始學期（既有資料）",startedAt:null}],currentSemester:"s1",members:[],equipment:DEFAULT_EQ,
+    records:[],feedback:[],semesters:[{id:"s1",name:"初始學期（既有資料）",startedAt:null}],currentSemester:"s1",members:[],equipment:DEFAULT_EQ,
     emailSettings:DEFAULT_EMAIL,placeholders:DEFAULT_PH,
     locations:DEFAULT_LOCATIONS,catOrder:DEFAULT_CAT_ORDER,eqTypes:[...DEFAULT_CAT_ORDER],
     categories:DEFAULT_CATEGORIES,
@@ -237,6 +240,7 @@ function readDB(){
     if(d.emailSettings.resetTemplateId===undefined) d.emailSettings.resetTemplateId='';
     if(d.emailSettings.approveTemplateId===undefined) d.emailSettings.approveTemplateId='';
     if(!d.resetTokens) d.resetTokens={};
+    if(!Array.isArray(d.feedback)) d.feedback=[];
     // 學期：只在欄位不存在時建立；既有紀錄/社員一律歸到「第一個學期」，不刪、不改任何其他資料。
     if(!d.semesters||!d.semesters.length) d.semesters=[{id:'s1',name:'初始學期（既有資料）',startedAt:null}];
     if(!d.currentSemester) d.currentSemester=d.semesters[d.semesters.length-1].id;
@@ -676,6 +680,32 @@ const server=http.createServer(async(req,res)=>{
     // ── Public: category list only (same adminOnly filtering as /api/public-state) ──
     if(m==='GET'&&p==='/api/categories'){
       return json(res,200,{categories:(db.categories||[]).filter(c=>!c.adminOnly)});
+    }
+
+    // ── Public: 意見回饋設定與送出 ──
+    if(m==='GET'&&p==='/api/feedback-config')return json(res,200,getFeedbackSettings());
+    if(m==='POST'&&p==='/api/feedback'){
+      const fs_=getFeedbackSettings();
+      if(!fs_.enabled)return json(res,403,{error:'目前未開放回饋'});
+      const b=await bodyJSON(req);
+      if(b.website)return json(res,200,{ok:true}); // 防機器人欄位：有填就靜默略過
+      const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();
+      const now=Date.now();
+      const hits=(_fbHits.get(ip)||[]).filter(t=>now-t<10*60*1000);
+      if(hits.length>=5)return json(res,429,{error:'送出太頻繁，請稍後再試'});
+      const message=String(b.message||'').trim();
+      if(message.length<3)return json(res,400,{error:'請至少輸入 3 個字'});
+      if(message.length>2000)return json(res,400,{error:'內容太長（上限 2000 字）'});
+      if((db.feedback||[]).length>=5000)return json(res,400,{error:'回饋已達上限，請聯絡管理員'});
+      hits.push(now);_fbHits.set(ip,hits);
+      const cats=fs_.categories||[];
+      const item={id:'f'+now+'_'+Math.floor(Math.random()*1000),createdAt:new Date().toISOString(),
+        category:cats.includes(b.category)?b.category:String(b.category||'').slice(0,20),
+        message,name:String(b.name||'').trim().slice(0,40),contact:String(b.contact||'').trim().slice(0,80),
+        status:'new',note:''};
+      db.feedback=[...(db.feedback||[]),item];
+      writeDB(db);
+      return json(res,200,{ok:true});
     }
 
     // ── Officer-only: name suggestions for collaborator rows ──
@@ -1239,6 +1269,39 @@ const server=http.createServer(async(req,res)=>{
       db.members.push(mem);
       writeDB(db);
       return json(res,200,{ok:true,member:mem});
+    }
+
+    // ── Admin: 意見回饋 ──
+    if(m==='GET'&&p==='/api/admin/feedback'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      return json(res,200,{items:db.feedback||[],settings:getFeedbackSettings()});
+    }
+    if(m==='PUT'&&p==='/api/admin/feedback-settings'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=(await bodyJSON(req)).value||{};
+      const cats=(Array.isArray(b.categories)?b.categories:[]).map(x=>String(x).trim()).filter(Boolean).slice(0,12);
+      db.feedbackSettings={enabled:b.enabled!==false,btnLabel:String(b.btnLabel||'').trim().slice(0,12)||'意見回饋',
+        title:String(b.title||'').trim().slice(0,30)||'意見回饋',intro:String(b.intro||'').trim().slice(0,300),
+        categories:cats.length?cats:DEFAULT_FEEDBACK_SETTINGS.categories,askContact:b.askContact!==false};
+      writeDB(db);
+      return json(res,200,{ok:true,settings:getFeedbackSettings()});
+    }
+    if(m==='POST'&&p.match(/^\/api\/admin\/feedback\/[^/]+$/)){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const it=(db.feedback||[]).find(x=>x.id===p.split('/')[4]);
+      if(!it)return json(res,404,{error:'找不到這則回饋'});
+      const b=await bodyJSON(req);
+      if(b.status!==undefined&&['new','read','done'].includes(b.status))it.status=b.status;
+      if(b.note!==undefined)it.note=String(b.note).slice(0,500);
+      writeDB(db);
+      return json(res,200,{ok:true,item:it});
+    }
+    if(m==='DELETE'&&p.match(/^\/api\/admin\/feedback\/[^/]+$/)){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const id=p.split('/')[4];
+      db.feedback=(db.feedback||[]).filter(x=>x.id!==id);
+      writeDB(db);
+      return json(res,200,{ok:true});
     }
 
     // ── Admin: 學期管理（只新增/改名/切換，絕不刪除任何紀錄或社員）──
