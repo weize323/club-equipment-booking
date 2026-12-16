@@ -151,6 +151,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 .g-video{position:relative;padding-top:56.25%;margin:8px 0}.g-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}
 .g-body a{color:#1d4ed8;word-break:break-all}
 
+#guide-list .g-body img,#gp-body .g-body img{max-width:min(100%,560px);display:block}
 </style>
 </head>
 <body>
@@ -560,7 +561,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
     <div class="rt-search" style="min-width:180px"><span>🔍</span><input type="text" id="gl-q" placeholder="搜尋文章" oninput="renderGuideList()"></div>
     <select id="gl-cat" onchange="renderGuideList()"></select>
     <select id="gl-st" onchange="renderGuideList()"><option value="all">全部狀態</option><option value="pub">已發佈</option><option value="draft">草稿</option></select>
-  </div><span class="text-muted" id="gl-count" style="font-size:12px"></span></div></div>
+  </div><span style="display:flex;gap:6px;align-items:center"><span class="text-muted" id="gl-count" style="font-size:12px"></span><button type="button" class="btn btn-sm" onclick="toggleAllGuide(true)">全部展開</button><button type="button" class="btn btn-sm" onclick="toggleAllGuide(false)">全部收合</button></span></div></div>
   <div id="guide-list"></div>
 </div>
 
@@ -1620,21 +1621,26 @@ async function loadGuide(){
 }
 function copyGuideLink(){const i=document.getElementById('guide-link');i.select();try{navigator.clipboard.writeText(i.value);}catch(e){document.execCommand('copy');}alert('已複製連結，可以貼到群組給社員');}
 function sortedGuide(){return guideData.articles.slice().sort((a,b)=>(a.order||0)-(b.order||0));}
+const guideOpen=new Set();
+function toggleGuideOpen(id){if(guideOpen.has(id))guideOpen.delete(id);else guideOpen.add(id);renderGuideList();}
+function toggleAllGuide(open){sortedGuide().forEach(x=>open?guideOpen.add(x.id):guideOpen.delete(x.id));renderGuideList();}
 function renderGuideList(){
   const q=(document.getElementById('gl-q').value||'').toLowerCase(),c=document.getElementById('gl-cat').value,st=document.getElementById('gl-st').value;
   const all=sortedGuide();
   const list=all.filter(x=>(c==='all'||x.category===c)&&(st==='all'||(st==='pub')===!!x.published)&&(!q||(x.title+x.summary+(x.sections||[]).map(s=>s.heading+s.body).join('')).toLowerCase().includes(q)));
   document.getElementById('gl-count').textContent=`共 ${all.length} 篇，已發佈 ${all.filter(x=>x.published).length} 篇`;
-  document.getElementById('guide-list').innerHTML=list.length?list.map(x=>`<div class="card" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-    <div style="flex:1;min-width:200px"><div style="font-weight:600">${escHtml(x.title)}</div>
+  document.getElementById('guide-list').innerHTML=list.length?list.map(x=>`<div class="card" style="margin-bottom:8px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <div style="flex:1;min-width:200px;cursor:pointer" onclick="toggleGuideOpen('${x.id}')" title="點一下展開／收合"><div style="font-weight:600"><span style="display:inline-block;width:16px;color:#6b7280">${guideOpen.has(x.id)?'▾':'▸'}</span>${escHtml(x.title)}</div>
       <div style="font-size:12px;margin-top:3px"><span class="badge" style="background:#e0e7ff;color:#3730a3">${escHtml(x.category||'未分類')}</span>
       <span class="badge" style="background:${x.published?'#dcfce7':'#f3f4f6'};color:${x.published?'#166534':'#6b7280'}">${x.published?'已發佈':'草稿'}</span>
       <span class="text-muted">${(x.sections||[]).length} 個段落${x.updatedAt?'・更新於 '+fmtCreated(x.updatedAt):'・範本尚未修改'}</span></div></div>
     <div style="display:flex;gap:5px;flex-wrap:wrap">
+      <button class="btn btn-sm" onclick="toggleGuideOpen('${x.id}')">${guideOpen.has(x.id)?'收合':'展開'}</button>
       <button class="btn btn-sm" title="上移" onclick="moveGuide('${x.id}',-1)">↑</button><button class="btn btn-sm" title="下移" onclick="moveGuide('${x.id}',1)">↓</button>
       <button class="btn btn-sm" onclick="openGuideEditor('${x.id}')">編輯</button>
       <button class="btn btn-sm ${x.published?'':'btn-primary'}" onclick="toggleGuidePub('${x.id}')">${x.published?'取消發佈':'發佈'}</button>
-      <button class="btn btn-sm btn-danger" onclick="delGuide('${x.id}')">刪除</button></div></div>`).join(''):'<div style="text-align:center;padding:36px;color:#9ca3af">沒有符合的文章</div>';
+      <button class="btn btn-sm btn-danger" onclick="delGuide('${x.id}')">刪除</button></div></div>
+    ${guideOpen.has(x.id)?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb">${x.summary?`<div class="text-muted" style="font-size:12px;margin-bottom:6px">${escHtml(x.summary)}</div>`:''}${(x.sections||[]).map(s=>`<div>${s.heading?`<h4 style="margin:12px 0 2px;color:#1e3a8a;border-left:4px solid #1d4ed8;padding-left:8px">${escHtml(s.heading)}</h4>`:''}<div class="g-body">${renderGuideMd(s.body)}</div></div>`).join('')||'<div class="text-muted">（這篇還沒有內容）</div>'}<div style="margin-top:10px"><button class="btn btn-sm btn-primary" onclick="openGuideEditor('${x.id}')">✏️ 編輯這篇</button></div></div>`:''}</div>`).join(''):'<div style="text-align:center;padding:36px;color:#9ca3af">沒有符合的文章</div>';
 }
 async function saveGuideSettings(){
   try{await api('/api/admin/guide/settings',{method:'POST',body:JSON.stringify({enabled:document.getElementById('gs-enabled').checked,title:document.getElementById('gs-title').value,intro:document.getElementById('gs-intro').value,categories:document.getElementById('gs-cats').value.split('\n')})});await loadGuide();alert('已儲存');}catch(e){alert('儲存失敗：'+e.message);}
