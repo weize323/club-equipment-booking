@@ -553,6 +553,18 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
       <div class="inline-form" style="margin-top:8px"><div style="flex:1"><label>頁面標題</label><input type="text" id="gs-title" maxlength="30"></div></div>
       <label style="margin-top:8px">頁面說明</label><textarea id="gs-intro" rows="2" maxlength="300"></textarea>
       <label style="margin-top:8px">分類（一行一個，順序即顯示順序）</label><textarea id="gs-cats" rows="5"></textarea>
+      <details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;font-weight:600">🎨 公開頁面的外觀與顯示</summary>
+        <div class="inline-form" style="margin-top:8px">
+          <div><label>排列方式</label><select id="gd-layout"><option value="list">清單（一列一篇）</option><option value="grid">卡片（多欄並排）</option></select></div>
+          <div><label>文字大小</label><select id="gd-font"><option value="s">小</option><option value="m">中</option><option value="l">大</option></select></div>
+          <div><label>主色</label><select id="gd-accent"><option value="blue">藍</option><option value="green">綠</option><option value="red">紅</option><option value="purple">紫</option><option value="orange">橘</option><option value="slate">深灰</option></select></div>
+        </div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px">
+          <label style="display:flex;align-items:center;gap:5px;font-weight:400"><input type="checkbox" id="gd-summary" style="width:auto"> 顯示簡短說明</label>
+          <label style="display:flex;align-items:center;gap:5px;font-weight:400"><input type="checkbox" id="gd-tag" style="width:auto"> 顯示分類標籤</label>
+          <label style="display:flex;align-items:center;gap:5px;font-weight:400"><input type="checkbox" id="gd-toc" style="width:auto"> 文章內顯示段落目錄（3 段以上）</label>
+          <label style="display:flex;align-items:center;gap:5px;font-weight:400"><input type="checkbox" id="gd-expand" style="width:auto"> 全部文章預設展開</label>
+        </div></details>
       <button type="button" class="btn btn-primary" style="margin-top:8px" onclick="saveGuideSettings()">儲存頁面設定</button>
     </div>
   </div>
@@ -578,6 +590,11 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
       <div style="line-height:1.8;margin-top:4px">• <code>## 小標題</code>　• <code>- 項目</code>（清單）　• <code>1. 步驟</code>（編號）　• <code>**粗體**</code>　• <code>&gt; 重要提醒</code>（黃色提示框）<br>
       • 圖片：<code>![說明](https://圖片網址)</code>　• 單獨一行貼 YouTube 網址會自動變成影片　• 網址會自動變連結</div></details>
     <label style="display:flex;align-items:center;gap:6px;font-weight:400;margin-top:10px"><input type="checkbox" id="ge-pub" style="width:auto"> 發佈（勾選後才會出現在公開頁面）</label>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:#374151">⚙️ 進階：圖示、置頂、預設展開</summary>
+      <div class="inline-form" style="margin-top:8px"><div style="flex:0 0 120px"><label>標題前圖示</label><input type="text" id="ge-icon" maxlength="4" placeholder="例：📷"></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:6px;justify-content:flex-end;font-size:13px">
+        <label style="display:flex;align-items:center;gap:6px;font-weight:400;margin:0"><input type="checkbox" id="ge-pinned" style="width:auto"> ⭐ 置頂為「重點」（公開頁排在最前面）</label>
+        <label style="display:flex;align-items:center;gap:6px;font-weight:400;margin:0"><input type="checkbox" id="ge-opendef" style="width:auto"> 公開頁打開時預設展開這篇</label></div></div></details>
     <div class="modal-footer"><button class="btn" id="ge-reset" style="display:none;margin-right:auto" onclick="resetGuideSeed()" title="用系統最新版範本覆蓋這篇">↻ 還原為最新範本</button><button class="btn" onclick="closeModal('modal-guide')">取消</button><button class="btn" onclick="geShowPreview()">👁 預覽</button><button class="btn btn-primary" onclick="saveGuideArticle()">儲存</button></div>
   </div>
 </div>
@@ -1650,6 +1667,9 @@ async function loadGuide(){
   document.getElementById('gs-enabled').checked=guideData.enabled!==false;
   document.getElementById('gs-title').value=guideData.title||'';document.getElementById('gs-intro').value=guideData.intro||'';
   document.getElementById('gs-cats').value=guideData.categories.join('\n');
+  const gd=guideData.display||{};
+  document.getElementById('gd-layout').value=gd.layout==='grid'?'grid':'list';document.getElementById('gd-font').value=gd.fontSize||'m';document.getElementById('gd-accent').value=gd.accent||'blue';
+  document.getElementById('gd-summary').checked=gd.showSummary!==false;document.getElementById('gd-tag').checked=gd.showTag!==false;document.getElementById('gd-toc').checked=!!gd.showToc;document.getElementById('gd-expand').checked=!!gd.expandAll;
   const cs=document.getElementById('gl-cat'),cur=cs.value;
   const cats=[...new Set([...guideData.categories,...guideData.articles.map(x=>x.category).filter(Boolean)])];
   cs.innerHTML='<option value="all">全部分類</option>'+cats.map(c=>`<option>${escHtml(c)}</option>`).join('');cs.value=cats.includes(cur)?cur:'all';
@@ -1666,10 +1686,10 @@ function renderGuideList(){
   const list=all.filter(x=>(c==='all'||x.category===c)&&(st==='all'||(st==='pub')===!!x.published)&&(!q||(x.title+x.summary+(x.sections||[]).map(s=>s.heading+s.body).join('')).toLowerCase().includes(q)));
   document.getElementById('gl-count').textContent=`共 ${all.length} 篇，已發佈 ${all.filter(x=>x.published).length} 篇`;
   document.getElementById('guide-list').innerHTML=list.length?list.map(x=>`<div class="card" style="margin-bottom:8px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-    <div style="flex:1;min-width:200px;cursor:pointer" onclick="toggleGuideOpen('${x.id}')" title="點一下展開／收合"><div style="font-weight:600"><span style="display:inline-block;width:16px;color:#6b7280">${guideOpen.has(x.id)?'▾':'▸'}</span>${escHtml(x.title)}</div>
+    <div style="flex:1;min-width:200px;cursor:pointer" onclick="toggleGuideOpen('${x.id}')" title="點一下展開／收合"><div style="font-weight:600"><span style="display:inline-block;width:16px;color:#6b7280">${guideOpen.has(x.id)?'▾':'▸'}</span>${x.icon?escHtml(x.icon)+' ':''}${escHtml(x.title)}${x.pinned?' <span class="badge" style="background:#fef3c7;color:#92400e">⭐ 重點</span>':''}</div>
       <div style="font-size:12px;margin-top:3px"><span class="badge" style="background:#e0e7ff;color:#3730a3">${escHtml(x.category||'未分類')}</span>
       <span class="badge" style="background:${x.published?'#dcfce7':'#f3f4f6'};color:${x.published?'#166534':'#6b7280'}">${x.published?'已發佈':'草稿'}</span>
-      <span class="text-muted">${(x.sections||[]).length} 個段落${x.updatedAt?'・更新於 '+fmtCreated(x.updatedAt):'・範本尚未修改'}</span></div></div>
+      <span class="text-muted">${(x.sections||[]).length} 個段落${(x.sections||[]).some(s=>s.hidden)?`（${(x.sections||[]).filter(s=>s.hidden).length} 段隱藏）`:''}${x.updatedAt?'・更新於 '+fmtCreated(x.updatedAt):'・範本尚未修改'}</span></div></div>
     <div style="display:flex;gap:5px;flex-wrap:wrap">
       <button class="btn btn-sm" onclick="toggleGuideOpen('${x.id}')">${guideOpen.has(x.id)?'收合':'展開'}</button>
       <button class="btn btn-sm" title="上移" onclick="moveGuide('${x.id}',-1)">↑</button><button class="btn btn-sm" title="下移" onclick="moveGuide('${x.id}',1)">↓</button>
@@ -1679,13 +1699,13 @@ function renderGuideList(){
     ${guideOpen.has(x.id)?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb">${x.summary?`<div class="text-muted" style="font-size:12px;margin-bottom:6px">${escHtml(x.summary)}</div>`:''}${(x.sections||[]).map(s=>`<div>${s.heading?`<h4 style="margin:12px 0 2px;color:#1e3a8a;border-left:4px solid #1d4ed8;padding-left:8px">${escHtml(s.heading)}</h4>`:''}<div class="g-body">${renderGuideMd(s.body)}</div></div>`).join('')||'<div class="text-muted">（這篇還沒有內容）</div>'}<div style="margin-top:10px"><button class="btn btn-sm btn-primary" onclick="openGuideEditor('${x.id}')">✏️ 編輯這篇</button></div></div>`:''}</div>`).join(''):'<div style="text-align:center;padding:36px;color:#9ca3af">沒有符合的文章</div>';
 }
 async function saveGuideSettings(){
-  try{await api('/api/admin/guide/settings',{method:'POST',body:JSON.stringify({enabled:document.getElementById('gs-enabled').checked,title:document.getElementById('gs-title').value,intro:document.getElementById('gs-intro').value,categories:document.getElementById('gs-cats').value.split('\n')})});await loadGuide();alert('已儲存');}catch(e){alert('儲存失敗：'+e.message);}
+  try{await api('/api/admin/guide/settings',{method:'POST',body:JSON.stringify({enabled:document.getElementById('gs-enabled').checked,title:document.getElementById('gs-title').value,intro:document.getElementById('gs-intro').value,categories:document.getElementById('gs-cats').value.split('\n'),display:{layout:document.getElementById('gd-layout').value,fontSize:document.getElementById('gd-font').value,accent:document.getElementById('gd-accent').value,showSummary:document.getElementById('gd-summary').checked,showTag:document.getElementById('gd-tag').checked,showToc:document.getElementById('gd-toc').checked,expandAll:document.getElementById('gd-expand').checked}})});await loadGuide();alert('已儲存');}catch(e){alert('儲存失敗：'+e.message);}
 }
 function geRenderSecs(){
   document.getElementById('ge-secs').innerHTML=geSecs.map((s,i)=>`<div style="border:1px solid #e5e7eb;border-radius:8px;padding:8px;margin-top:8px">
     <div style="display:flex;gap:6px;align-items:center"><input type="text" value="${escHtml(s.heading)}" placeholder="段落標題" oninput="geSecs[${i}].heading=this.value" style="flex:1;font-weight:600">
       <button type="button" class="btn btn-sm" onclick="geMove(${i},-1)">↑</button><button type="button" class="btn btn-sm" onclick="geMove(${i},1)">↓</button><button type="button" class="btn btn-sm btn-danger" onclick="geDel(${i})">✕</button></div>
-    <div style="margin-top:6px"><button type="button" class="btn btn-sm" onclick="geUploadImg(${i})">🖼 插入圖片</button> <span class="text-muted" style="font-size:11px">選擇照片後會自動縮小並插到內容最後</span></div>
+    <div style="margin-top:6px"><button type="button" class="btn btn-sm" onclick="geUploadImg(${i})">🖼 插入圖片</button> <label style="font-size:12px;font-weight:400;margin-left:8px;white-space:nowrap" title="隱藏後公開頁不會顯示，但內容保留"><input type="checkbox" style="width:auto" ${s.hidden?'checked':''} onchange="geSecs[${i}].hidden=this.checked"> 隱藏此段</label> <span class="text-muted" style="font-size:11px">選擇照片後會自動縮小並插到內容最後</span></div>
     <textarea rows="7" oninput="geSecs[${i}].body=this.value" placeholder="內容…（可用 - 清單、1. 步驟、**粗體**、> 提醒）" style="margin-top:6px;font-family:inherit">${escHtml(s.body)}</textarea></div>`).join('')||'<div class="text-muted" style="padding:10px;font-size:12px">還沒有段落，請按上方按鈕新增</div>';
 }
 function geUploadImg(i){
@@ -1718,6 +1738,7 @@ function openGuideEditor(id){
   document.getElementById('ge-cat').innerHTML=cats.map(c=>`<option>${escHtml(c)}</option>`).join('');
   document.getElementById('ge-cat').value=x?x.category:(cats[0]||'');
   document.getElementById('ge-pub').checked=x?!!x.published:false;
+  document.getElementById('ge-icon').value=x&&x.icon||'';document.getElementById('ge-pinned').checked=!!(x&&x.pinned);document.getElementById('ge-opendef').checked=!!(x&&x.openDefault);
   geSecs=x?(x.sections||[]).map(s=>({...s})):[{heading:'基本介紹',body:''},{heading:'如何使用',body:''},{heading:'維護與保養',body:''}];
   geRenderSecs();
   document.getElementById('ge-reset').style.display=(x&&(guideData.seedIds||[]).includes(x.id))?'':'none';
@@ -1725,7 +1746,7 @@ function openGuideEditor(id){
 }
 function geShowPreview(){
   document.getElementById('gp-title').textContent=document.getElementById('ge-title').value||'（未命名）';
-  document.getElementById('gp-body').innerHTML=geSecs.map(s=>`<div>${s.heading?`<h4 style="margin:14px 0 2px;color:#1e3a8a;border-left:4px solid #1d4ed8;padding-left:8px">${escHtml(s.heading)}</h4>`:''}<div class="g-body">${renderGuideMd(s.body)}</div></div>`).join('');
+  document.getElementById('gp-body').innerHTML=geSecs.filter(s=>!s.hidden).map(s=>`<div>${s.heading?`<h4 style="margin:14px 0 2px;color:#1e3a8a;border-left:4px solid #1d4ed8;padding-left:8px">${escHtml(s.heading)}</h4>`:''}<div class="g-body">${renderGuideMd(s.body)}</div></div>`).join('');
   openModal('modal-guide-prev');
 }
 async function resetGuideSeed(){
@@ -1734,7 +1755,7 @@ async function resetGuideSeed(){
   try{await api('/api/admin/guide/reset-seed',{method:'POST',body:JSON.stringify({id})});closeModal('modal-guide');await loadGuide();alert('已還原為最新範本');}catch(e){alert('還原失敗：'+e.message);}
 }
 async function saveGuideArticle(){
-  const body={id:document.getElementById('ge-id').value||undefined,title:document.getElementById('ge-title').value,category:document.getElementById('ge-cat').value,summary:document.getElementById('ge-summary').value,published:document.getElementById('ge-pub').checked,sections:geSecs};
+  const body={id:document.getElementById('ge-id').value||undefined,title:document.getElementById('ge-title').value,category:document.getElementById('ge-cat').value,summary:document.getElementById('ge-summary').value,published:document.getElementById('ge-pub').checked,icon:document.getElementById('ge-icon').value,pinned:document.getElementById('ge-pinned').checked,openDefault:document.getElementById('ge-opendef').checked,sections:geSecs};
   try{await api('/api/admin/guide/article',{method:'POST',body:JSON.stringify(body)});closeModal('modal-guide');await loadGuide();}catch(e){alert('儲存失敗：'+e.message);}
 }
 async function toggleGuidePub(id){

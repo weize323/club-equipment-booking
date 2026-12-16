@@ -169,6 +169,14 @@ const DEFAULT_CATEGORIES=[
 const ALLOW_INITIAL_DB = process.env.ALLOW_INITIAL_DB === 'true';
 
 
+// 教學頁的顯示設定：只收白名單內的值，其他一律丟掉
+const GUIDE_ACCENTS={blue:['#1d4ed8','#1e3a8a'],green:['#15803d','#14532d'],red:['#b91c1c','#7f1d1d'],purple:['#7e22ce','#581c87'],orange:['#c2410c','#7c2d12'],slate:['#334155','#0f172a']};
+function cleanGuideDisplay(d){
+  d=d||{};
+  return {layout:d.layout==='grid'?'grid':'list',fontSize:['s','m','l'].includes(d.fontSize)?d.fontSize:'m',
+    accent:GUIDE_ACCENTS[d.accent]?d.accent:'blue',showSummary:d.showSummary!==false,showTag:d.showTag!==false,
+    showToc:!!d.showToc,expandAll:!!d.expandAll};
+}
 function defaultGuide(){
   const arts=[
  {
@@ -260,7 +268,7 @@ function defaultGuide(){
    },
    {
     "heading": "維護與保養",
-    "body": "- 換鏡頭時機身朝下、動作要快，避免灰塵進入感光元件\n- 鏡頭只用**吹球與拭鏡布**清潔，不要用衛生紙或衣服擦\n- 使用後取出電池與記憶卡，裝回前後蓋\n- 淋雨或潮濕後要擦乾，放進防潮箱\n- 長時間不用請把電池取出，並定期通電\n- 避免從冷氣房直接拿到高溫潮濕處（鏡頭會起霧），先在包包裡適應一下"
+    "body": "- 換鏡頭時機身朝下、動作要快，避免灰塵進入感光元件\n- 鏡頭只用**吹球與拭鏡布**清潔，不要用衛生紙或衣服擦\n- 使用後取出電池與記憶卡，裝回前後蓋\n- 淋雨或潮濕後要擦乾，放進防潮箱\n- 長時間不用請把電池取出，並定期通電\n- 避免從冷氣房直接拿到高溫潮濕處（鏡頭會起霧），先在包包裡適應一下\n- 鏡頭的詳細清潔方法與防潮，請看〈鏡頭保養與清潔〉"
    },
    {
     "heading": "常見問題與注意事項",
@@ -691,9 +699,56 @@ function defaultGuide(){
     "body": "- **公頭／母頭**：有針的是公頭、有孔的是母頭\n- **HDMI／SDI**：影像傳輸規格\n- **快拆板**：鎖在相機底部、卡進雲台的零件\n- **雲台**：腳架上調整相機方向的零件\n- **阻尼**：雲台轉動的阻力\n- **三軸（Pan／Tilt／Roll）**：水平、俯仰、翻滾\n- **平衡（穩定器）**：讓相機重心在軸心上的調整\n- **色溫（K）**：光的冷暖，數字越高越偏冷（藍）\n- **熱靴**：機身上方用來裝麥克風、補光燈的接口\n- **接環（卡口）**：機身與鏡頭相接的規格"
    }
   ]
+ },
+ {
+  "id": "g_lens",
+  "title": "鏡頭保養與清潔",
+  "category": "相機",
+  "summary": "鏡頭怎麼擦、什麼不能做、起霧與霉斑怎麼辦，以及收納防潮。",
+  "published": false,
+  "order": 0,
+  "updatedAt": null,
+  "sections": [
+   {
+    "heading": "先記住幾個觀念",
+    "body": "- 鏡頭表面有一層**鍍膜**，擦錯方法比不擦更傷\n- **能吹掉就不要擦，能乾擦就不要用液體**，清潔次數越少越好\n- 小灰塵、小髒點通常不會影響畫質，**不必每次都清**\n- 最好的保養是**預防**：蓋上鏡頭蓋、不用手碰鏡片"
+   },
+   {
+    "heading": "日常預防",
+    "body": "- 不用時蓋上**前蓋**；拿下來的鏡頭裝上**前後蓋**\n- 拍攝時裝**遮光罩**，同時能擋碰撞與雨滴\n- 拿鏡頭時握鏡身，**手指不要碰到鏡片**\n- 換鏡頭：**機身朝下、動作要快、避開風沙與水氣**，裝回後蓋\n- **不要讓鏡頭對著太陽**，陽光聚焦可能燒壞感光元件或快門簾\n- 不要放在日曬的車內或高溫處"
+   },
+   {
+    "heading": "清潔步驟",
+    "body": "![鏡頭清潔步驟](/guide-img/lens-clean.svg)\n1. **吹球吹灰**：鏡頭朝下，用吹球把灰塵吹掉。不要用嘴吹（口水會噴到鏡片）\n2. **軟毛刷輕掃**：用鏡頭專用的刷子輕掃，不要用力壓\n3. **乾擦**：拭鏡紙或拭鏡布，**從中心往外慢慢畫圈**；髒了就換乾淨的面\n4. **還有指紋、油污才用清潔液**：把清潔液滴在拭鏡紙或布上，**不要直接滴在鏡片上**（液體會從邊緣滲進去）\n> 一次只做到有效的那一步就好，不要每一步都做完。"
+   },
+   {
+    "heading": "不要用這些擦",
+    "body": "- 衣服、衛生紙、面紙、濕紙巾（有砂粒或纖維，會刮傷鍍膜）\n- 玻璃清潔劑、一般酒精、洗潔精（可能傷害鍍膜）\n- 用過、沾到油的布或刷子\n- 用力擦或畫「來回直線」，容易把沙粒拖出刮痕\n- 壓縮氣罐：傾斜或搖晃會噴出液體，請用吹球"
+   },
+   {
+    "heading": "機身與感光元件",
+    "body": "- 機身後方的**感光元件**很脆弱，**請不要自己擦**\n- 換鏡頭後照片上有固定位置的黑點，可能是感光元件有灰塵：先關機、機身朝下用**吹球**輕吹；還是有就**回報負責人**\n- 螢幕、觀景窗用**拭鏡布**輕擦就好"
+   },
+   {
+    "heading": "常見狀況怎麼處理",
+    "body": "- **指紋、油污**：照上面步驟 3、4\n- **水滴**：先用乾布輕輕**吸乾**，不要來回擦\n- **鏡頭起霧**（從冷氣房到室外，或相反）：**不要立刻擦**，放在包包裡讓溫度慢慢接近，約 20～30 分鐘會自然消失\n- **海邊、沙塵**：外殼用微濕的布擦，鏡片依步驟清；有沙進去（轉動卡卡、有沙沙聲）**不要硬轉，回報**\n- **內部有灰塵、霉斑、霧氣**：**不要自己拆**，霉斑會擴散到其他器材，請**回報並與其他器材分開放**"
+   },
+   {
+    "heading": "濾鏡（UV／ND）",
+    "body": "- 清潔方法與鏡頭相同\n- 轉下來之前先確認鏡頭蓋與手是乾淨的\n- 卡住轉不開**不要硬扭**（可能讓濾鏡破裂），請回報\n- 濾鏡刮傷或破裂要換，繼續使用會影響畫質並可能傷到鏡頭"
+   },
+   {
+    "heading": "收納與防潮",
+    "body": "- 放進**防潮箱**或附乾燥劑的箱子，濕度大約 **40～50%** 為佳\n- 乾燥劑要定期更換，防潮箱要確認有通電\n- 蓋好前後蓋再收；不要把鏡頭疊壓在其他器材下\n- 長時間沒用的鏡頭，**偶爾轉動變焦環與對焦環**，避免卡住\n- 淋雨或潮濕後**先擦乾外殼**，再放進防潮箱"
+   },
+   {
+    "heading": "借出與歸還時檢查",
+    "body": "- 前後蓋、遮光罩是否齊全\n- 鏡片有沒有**指紋、刮痕、霉斑、霧氣**\n- 變焦環、對焦環轉起來是否順、有沒有沙沙聲\n- AF／MF 開關、防手震開關是否正常\n- 濾鏡有沒有破裂\n- 發現異常**拍照並回報**，不確定算不算異常也要說"
+   }
+  ]
  }
 ];
-  return {enabled:true,title:'器材教學',intro:'器材的基本介紹、使用方式與維護保養。',categories:['入門','相機','攝影機','腳架','穩定器','燈光','線材','音訊','導播機','直播轉播','其他'],articles:arts,seedRev:6,seedIds:arts.map(a=>a.id)};
+  return {enabled:true,title:'器材教學',intro:'器材的基本介紹、使用方式與維護保養。',categories:['入門','相機','攝影機','腳架','穩定器','燈光','線材','音訊','導播機','直播轉播','其他'],articles:arts,seedRev:7,seedIds:arts.map(a=>a.id)};
 }
 const DEFAULT_FEEDBACK_SETTINGS={enabled:true,btnLabel:'意見回饋',title:'意見回饋',intro:'使用上遇到問題、或有想要的功能，都歡迎告訴我們，幫助系統越來越好用！',categories:['功能建議','發現問題','使用體驗','其他'],askContact:true};
 function getFeedbackSettings(){return {...DEFAULT_FEEDBACK_SETTINGS,...(db.feedbackSettings||{})};}
@@ -769,7 +824,7 @@ function readDB(){
     if(!d.resetTokens) d.resetTokens={};
     if(!Array.isArray(d.feedback)) d.feedback=[];
     if(!d.guide) d.guide=defaultGuide();   // 只在不存在時建立；預設的範本文章為「草稿」，不會公開
-    else if((d.guide.seedRev||1)<6){
+    else if((d.guide.seedRev||1)<7){
       // 範本升級：只新增「從未提供過、也沒被刪除過」的範本；未編輯過（updatedAt 為空）的舊範本才會被更新成附圖版本。
       const fresh=defaultGuide();const had=new Set(d.guide.seedIds||['g_cam','g_cam2','g_switcher','g_light','g_cable']);
       fresh.articles.forEach(sa=>{
@@ -778,7 +833,7 @@ function readDB(){
         else if(!had.has(sa.id)){d.guide.articles=[...(d.guide.articles||[]),{...sa,order:sa.order<0?sa.order:(d.guide.articles||[]).length+1}];}
       });
       d.guide.categories=[...(d.guide.categories||[]),...fresh.categories.filter(c=>!(d.guide.categories||[]).includes(c))];
-      d.guide.seedIds=fresh.articles.map(x=>x.id);d.guide.seedRev=6;
+      d.guide.seedIds=fresh.articles.map(x=>x.id);d.guide.seedRev=7;
       // 合併：g_connector 併入 g_cable、g_director 併入 g_switcher。
       // 只有「合併後的那篇你沒改過」才會刪除被併入的舊文章；你改過的不動，兩篇都保留。
       [['g_cable','g_connector'],['g_switcher','g_director']].forEach(([main,old])=>{
@@ -1232,8 +1287,8 @@ const server=http.createServer(async(req,res)=>{
     if(m==='GET'&&p==='/api/guide'){
       const g=db.guide||{};
       if(g.enabled===false)return json(res,200,{enabled:false});
-      return json(res,200,{enabled:true,title:g.title,intro:g.intro,categories:g.categories||[],
-        articles:(g.articles||[]).filter(a=>a.published).sort((a,b)=>(a.order||0)-(b.order||0)).map(a=>({id:a.id,title:a.title,category:a.category,summary:a.summary,sections:a.sections,updatedAt:a.updatedAt}))});
+      return json(res,200,{enabled:true,title:g.title,intro:g.intro,categories:g.categories||[],display:cleanGuideDisplay(g.display),
+        articles:(g.articles||[]).filter(a=>a.published).sort((a,b)=>(a.pinned?0:1)-(b.pinned?0:1)||(a.order||0)-(b.order||0)).map(a=>({id:a.id,title:a.title,category:a.category,summary:a.summary,icon:a.icon||'',pinned:!!a.pinned,openDefault:!!a.openDefault,sections:(a.sections||[]).filter(x=>!x.hidden),updatedAt:a.updatedAt}))});
     }
 
     // ── Public: 意見回饋設定與送出 ──
@@ -1854,6 +1909,7 @@ const server=http.createServer(async(req,res)=>{
       const b=await bodyJSON(req);
       const cats=(Array.isArray(b.categories)?b.categories:[]).map(x=>String(x).trim()).filter(Boolean).slice(0,20);
       db.guide={...db.guide,enabled:b.enabled!==false,title:String(b.title||'').trim().slice(0,30)||'器材教學',intro:String(b.intro||'').trim().slice(0,300),categories:cats.length?cats:(db.guide.categories||[])};
+      if(b.display&&typeof b.display==='object')db.guide.display=cleanGuideDisplay(b.display);
       writeDB(db);
       return json(res,200,{ok:true,guide:db.guide});
     }
@@ -1862,10 +1918,14 @@ const server=http.createServer(async(req,res)=>{
       const b=await bodyJSON(req);
       const title=String(b.title||'').trim();
       if(!title)return json(res,400,{error:'請輸入標題'});
-      const secs=(Array.isArray(b.sections)?b.sections:[]).slice(0,30).map(x=>({heading:String(x.heading||'').trim().slice(0,60),body:String(x.body||'').slice(0,20000)})).filter(x=>x.heading||x.body);
+      const secs=(Array.isArray(b.sections)?b.sections:[]).slice(0,30).map(x=>{const o={heading:String(x.heading||'').trim().slice(0,60),body:String(x.body||'').slice(0,20000)};if(x.hidden)o.hidden=true;return o;}).filter(x=>x.heading||x.body);
       const arts=db.guide.articles||[];
       let a=b.id?arts.find(x=>x.id===b.id):null;
       const fields={title:title.slice(0,80),category:String(b.category||'').trim().slice(0,30),summary:String(b.summary||'').trim().slice(0,300),sections:secs,published:!!b.published,updatedAt:new Date().toISOString()};
+      // 圖示／置頂／預設展開：有傳才改（沒傳就保留原本的）
+      if(b.icon!==undefined)fields.icon=String(b.icon||'').trim().slice(0,8);
+      if(b.pinned!==undefined)fields.pinned=!!b.pinned;
+      if(b.openDefault!==undefined)fields.openDefault=!!b.openDefault;
       if(a)Object.assign(a,fields);
       else{a={id:'g'+Date.now(),order:arts.length?Math.max(...arts.map(x=>x.order||0))+1:1,...fields};arts.push(a);}
       db.guide.articles=arts;

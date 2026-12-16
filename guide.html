@@ -2,27 +2,32 @@
 <html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>器材教學</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#f4f6fa;color:#1f2937}
-header{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:26px 16px;text-align:center}
+*{box-sizing:border-box}:root{--ac:#1d4ed8;--ac2:#1e3a8a}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#f4f6fa;color:#1f2937}
+header{background:linear-gradient(135deg,#0f172a,var(--ac2));color:#fff;padding:26px 16px;text-align:center}
 header h1{margin:0 0 6px;font-size:24px}header p{margin:0;opacity:.85;font-size:14px}
 main{max-width:820px;margin:0 auto;padding:14px}
 #bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;position:sticky;top:0;background:#f4f6fa;padding:8px 0;z-index:5}
 #q{flex:1;min-width:180px;padding:10px 12px;border:1px solid #d1d5db;border-radius:10px;font-size:14px;font-family:inherit}
 .chips{display:flex;gap:6px;flex-wrap:wrap;width:100%}.chip{padding:6px 14px;border-radius:18px;border:1px solid #d1d5db;background:#fff;font-size:13px;cursor:pointer;font-family:inherit}
-.chip.on{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
 .art{background:#fff;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:10px;overflow:hidden}
 .art>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .art>summary::-webkit-details-marker{display:none}
 .art .t{font-weight:700;font-size:16px}.art .s{font-size:13px;color:#6b7280;margin-top:2px}
 .tag{font-size:11px;background:#e0e7ff;color:#3730a3;border-radius:10px;padding:2px 9px;white-space:nowrap}
 .art .inner{padding:2px 16px 14px;border-top:1px solid #f1f5f9}
-.sec h2{font-size:15px;margin:14px 0 2px;color:#1e3a8a;border-left:4px solid #1d4ed8;padding-left:8px}
+.sec h2{font-size:15px;margin:14px 0 2px;color:var(--ac2);border-left:4px solid var(--ac);padding-left:8px}
 .empty{text-align:center;color:#9ca3af;padding:40px 0}
 .g-body{font-size:14px;line-height:1.7;color:#1f2937}.g-body p{margin:6px 0}.g-body h3,.g-body h4,.g-body h5{margin:12px 0 4px}
 .g-body ul,.g-body ol{margin:6px 0;padding-left:22px}.g-body img{max-width:100%;border-radius:8px;margin:6px 0}
 .g-note{background:#fffbeb;border-left:4px solid #f59e0b;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13px}
 .g-video{position:relative;padding-top:56.25%;margin:8px 0}.g-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}
-.g-body a{color:#1d4ed8;word-break:break-all}
+.g-body a{color:var(--ac);word-break:break-all}
+body.fs-s .g-body{font-size:13px}body.fs-l .g-body{font-size:16px}body.fs-l .art .t{font-size:18px}body.fs-s .art .t{font-size:15px}
+#list.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}#list.grid .art{margin-bottom:0}#list.grid .art[open]{grid-column:1/-1}
+#list.grid .art>summary{flex-direction:column;align-items:flex-start}
+.toc{display:flex;gap:6px;flex-wrap:wrap;padding:10px 0 2px}.toc a{font-size:12px;color:var(--ac);background:#eff6ff;border-radius:12px;padding:3px 10px;text-decoration:none}
+.pin{font-size:11px;background:#fef3c7;color:#92400e;border-radius:10px;padding:2px 8px;margin-right:4px;white-space:nowrap}
 
 @media print{header,#bar{display:none}.art{break-inside:avoid}}
 </style></head><body>
@@ -63,7 +68,7 @@ function renderGuideMd(src){
   return out.join('');
 }
 
-var G=null,cat='all';
+var G=null,cat='all',AC={blue:['#1d4ed8','#1e3a8a'],green:['#15803d','#14532d'],red:['#b91c1c','#7f1d1d'],purple:['#7e22ce','#581c87'],orange:['#c2410c','#7c2d12'],slate:['#334155','#0f172a']};
 function setCat(c){cat=c;render();}
 function render(){
   if(!G)return;
@@ -76,13 +81,17 @@ function render(){
     if(!q)return true;
     return (a.title+a.summary+(a.sections||[]).map(function(s){return s.heading+s.body}).join('')).toLowerCase().indexOf(q)>=0;
   });
-  document.getElementById('list').innerHTML=arr.length?arr.map(function(a){
-    return '<details class="art"'+(q?' open':'')+'><summary><div><div class="t">'+gEsc(a.title)+'</div>'+(a.summary?'<div class="s">'+gEsc(a.summary)+'</div>':'')+'</div>'+(a.category?'<span class="tag">'+gEsc(a.category)+'</span>':'')+'</summary><div class="inner">'+
-      (a.sections||[]).map(function(s){return '<div class="sec">'+(s.heading?'<h2>'+gEsc(s.heading)+'</h2>':'')+'<div class="g-body">'+renderGuideMd(s.body)+'</div></div>';}).join('')+'</div></details>';
+  var D=G.display||{};
+  var L=document.getElementById('list');L.className=D.layout==='grid'?'grid':'';
+  L.innerHTML=arr.length?arr.map(function(a){
+    var secs=a.sections||[];
+    var toc=D.showToc&&secs.filter(function(s){return s.heading}).length>=3?'<div class="toc">'+secs.map(function(s,i){return s.heading?'<a href="#" onclick="event.preventDefault();document.getElementById(\'s-'+gEsc(a.id)+'-'+i+'\').scrollIntoView({behavior:\'smooth\'})">'+gEsc(s.heading)+'</a>':'';}).join('')+'</div>':'';
+    return '<details class="art"'+((q||D.expandAll||a.openDefault)?' open':'')+'><summary><div><div class="t">'+(a.icon?gEsc(a.icon)+' ':'')+gEsc(a.title)+'</div>'+(D.showSummary!==false&&a.summary?'<div class="s">'+gEsc(a.summary)+'</div>':'')+'</div><div>'+(a.pinned?'<span class="pin">⭐ 重點</span>':'')+(D.showTag!==false&&a.category?'<span class="tag">'+gEsc(a.category)+'</span>':'')+'</div></summary><div class="inner">'+toc+
+      secs.map(function(s,i){return '<div class="sec" id="s-'+gEsc(a.id)+'-'+i+'">'+(s.heading?'<h2>'+gEsc(s.heading)+'</h2>':'')+'<div class="g-body">'+renderGuideMd(s.body)+'</div></div>';}).join('')+'</div></details>';
   }).join(''):'<div class="empty">沒有符合的教學文章</div>';
 }
 fetch('/api/guide').then(function(r){return r.json();}).then(function(d){
   if(!d.enabled){document.getElementById('list').innerHTML='<div class="empty">器材教學目前未開放</div>';return;}
-  G=d;document.title=d.title||'器材教學';document.getElementById('h-title').textContent=d.title||'器材教學';document.getElementById('h-intro').textContent=d.intro||'';render();
+  G=d;(function(){var D=d.display||{},c=AC[D.accent]||AC.blue;document.documentElement.style.setProperty('--ac',c[0]);document.documentElement.style.setProperty('--ac2',c[1]);document.body.className='fs-'+(D.fontSize||'m');})();document.title=d.title||'器材教學';document.getElementById('h-title').textContent=d.title||'器材教學';document.getElementById('h-intro').textContent=d.intro||'';render();
 }).catch(function(){document.getElementById('list').innerHTML='<div class="empty">讀取失敗，請稍後再試</div>';});
 </script></body></html>
