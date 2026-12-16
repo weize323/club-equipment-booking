@@ -168,12 +168,45 @@ const DEFAULT_CATEGORIES=[
 // initialDB() by accident (a bad Volume mount, a permissions glitch, disk hiccup, etc).
 const ALLOW_INITIAL_DB = process.env.ALLOW_INITIAL_DB === 'true';
 
+
+function defaultGuide(){
+  const mk=(id,title,category,summary,secs)=>({id,title,category,summary,published:false,order:0,updatedAt:null,sections:secs.map(([heading,body])=>({heading,body}))});
+  const arts=[
+    mk('g_cam','相機（微單／單眼）基本使用','相機','拍照與錄影最常用的器材，這份是通用入門，請依社內實際機型補充。',[
+      ['基本介紹','## 認識相機\n- **機身**：負責感光與處理影像\n- **鏡頭**：決定視角與進光量，不同接環（卡口）不能亂搭\n- **記憶卡**：影片請使用速度夠快的卡，並先在相機內格式化\n- **電池**：外出前務必充飽，並多帶備用電池'],
+      ['如何使用','1. 關機狀態下裝上鏡頭：對準記號、轉到「喀」一聲\n2. 放入電池與記憶卡，開機\n3. 設定畫質與影格率（例：1080p / 30fps）\n4. 曝光三要素：**光圈**（進光量與景深）、**快門**（動態與亮度）、**ISO**（感光度，越高雜訊越多）\n5. 錄影時快門通常設為影格率的兩倍分之一（30fps → 1/60）\n> 不確定時先用自動模式，熟悉後再改手動。'],
+      ['維護與保養','- 換鏡頭時機身朝下、動作要快，避免灰塵進入感光元件\n- 鏡頭只用吹球與拭鏡布清潔，**不要用衛生紙或衣服擦**\n- 使用後取出電池與記憶卡，裝上前後蓋\n- 淋雨或潮濕後要擦乾、放防潮箱\n- 長時間不用請把電池取出，並定期通電'],
+      ['注意事項','> 歸還前請確認：機身、鏡頭、電池、充電器、記憶卡、背帶是否齊全。\n- 不要用手指碰鏡頭或感光元件\n- 有任何損壞或異音，請先回報再歸還']]),
+    mk('g_cam2','攝影機（Camcorder）基本使用','攝影機','專為錄影設計的機器，通常有更好的變焦、音訊接口與長時間錄影能力。',[
+      ['基本介紹','## 認識攝影機\n- **變焦環／變焦搖桿**：調整視角\n- **音訊輸入（XLR／3.5mm）**：外接麥克風使用\n- **ND 濾鏡**：戶外太亮時減少進光量\n- **雙卡槽**：可同時或接續錄影，作為備份'],
+      ['如何使用','1. 裝上電池、放入記憶卡，開機\n2. 設定錄影格式與影格率\n3. 白平衡：依光源設定，或用白卡手動校正\n4. 對焦：重要畫面建議手動對焦並放大輔助\n5. 聲音：接上麥克風後，**戴耳機監聽並確認音量表不爆**'],
+      ['維護與保養','- 螢幕與鏡頭用拭鏡布輕擦\n- 風扇出風口保持通暢，不要被遮住\n- 使用後關機再拔電池與記憶卡\n- 放回原本的箱子或包包，避免擠壓'],
+      ['注意事項','- 搬運時不要提著螢幕或手柄以外的部位\n- 長時間錄影注意機身溫度與電量']]),
+    mk('g_switcher','導播機（Switcher）基本使用','導播機','現場直播或多機位拍攝時，用來切換不同攝影機畫面的設備。',[
+      ['基本介紹','## 認識導播機\n- **輸入（Input）**：連接各台攝影機或電腦的畫面\n- **PGM（Program）**：目前正在輸出的畫面\n- **PVW（Preview）**：下一個準備切出的畫面\n- **轉場**：CUT（直切）、MIX／DISSOLVE（溶接）、WIPE（劃接）'],
+      ['如何使用','1. 先接好所有輸入與輸出線，再開電源\n2. 確認每個輸入都有畫面、解析度與影格率一致\n3. 先把下一個畫面切到 PVW，再按 CUT 或 AUTO 送到 PGM\n4. 需要字幕或圖片時，使用 Key／DSK 疊加\n5. 結束時先停止輸出／錄影，再關機'],
+      ['維護與保養','- 按鍵與推桿不要大力敲擊\n- 線材插拔要握接頭，不要拉線\n- 灰塵多時用吹球清潔，勿用液體\n- 收納時蓋上防塵蓋'],
+      ['注意事項','> 直播前務必先完整測試一次：畫面、聲音、網路、錄影備份。\n- 輸入的影格率不一致時畫面可能會跳或黑畫面']]),
+    mk('g_light','燈光基本使用','燈光','控制光線方向與品質，是影像好看的關鍵。',[
+      ['基本介紹','## 常見燈光\n- **主光**：最主要的光源，決定畫面基調\n- **補光**：減少陰影的對比\n- **輪廓光**：從後方打出邊緣光，讓主體與背景分離\n- **色溫**：暖光（約 3200K）與冷光（約 5600K），同一場景盡量統一'],
+      ['如何使用','1. 先架好燈架並確認腳架完全展開、**加上沙袋防倒**\n2. 裝上燈具，鎖緊後再通電\n3. 調整亮度、色溫與角度，必要時加柔光罩或布\n4. 收工時先關燈、等燈具降溫後再收'],
+      ['維護與保養','- 燈具發熱，**未降溫前不要觸碰或包起來**\n- 清潔前先斷電\n- 燈架關節定期檢查是否鬆動\n- 收線時順著線的方向纏繞，不要硬折'],
+      ['注意事項','> 燈架與電線容易絆倒人，請用膠帶固定走道上的線材。\n- 不要讓燈具離窗簾、紙張等易燃物太近']]),
+    mk('g_cable','線材與電源使用','線材','線材是最常被忽略、卻最常出問題的器材。',[
+      ['基本介紹','## 常見線材\n- **HDMI**：傳輸影像與聲音，注意長度與接頭規格\n- **SDI**：專業影像線，傳輸距離長、接頭可鎖固\n- **XLR**：專業麥克風音訊線\n- **電源延長線／變壓器**：注意總功率不要超載'],
+      ['如何使用','1. 先確認接頭規格（HDMI 大／小／Micro）\n2. 先接線、再開電源；拆線時先關電源\n3. 長距離拉線要固定並避開走道\n4. 使用前先檢查接頭有沒有彎曲或鬆動'],
+      ['維護與保養','- 插拔時握住**接頭**，不要拉線身\n- 收線用「順纏」或「過一過二」，不要死折\n- 接頭保持乾燥，避免進水或灰塵\n- 壞掉的線請貼標示並回報，不要放回去'],
+      ['注意事項','> 歸還前請清點線材數量，並整理好再放回箱子。']])
+  ];
+  return {enabled:true,title:'器材教學',intro:'器材的基本介紹、使用方式與維護保養。',categories:['相機','攝影機','導播機','燈光','線材','其他'],articles:arts};
+}
+
 const DEFAULT_FEEDBACK_SETTINGS={enabled:true,btnLabel:'意見回饋',title:'意見回饋',intro:'使用上遇到問題、或有想要的功能，都歡迎告訴我們，幫助系統越來越好用！',categories:['功能建議','發現問題','使用體驗','其他'],askContact:true};
 function getFeedbackSettings(){return {...DEFAULT_FEEDBACK_SETTINGS,...(db.feedbackSettings||{})};}
 const _fbHits=new Map();
 function initialDB(){
   return {version:4,password:makePw(process.env.ADMIN_PASSWORD||'admin123'),
-    records:[],feedback:[],semesters:[{id:"s1",name:"初始學期（既有資料）",startedAt:null}],currentSemester:"s1",members:[],equipment:DEFAULT_EQ,
+    records:[],feedback:[],guide:defaultGuide(),semesters:[{id:"s1",name:"初始學期（既有資料）",startedAt:null}],currentSemester:"s1",members:[],equipment:DEFAULT_EQ,
     emailSettings:DEFAULT_EMAIL,placeholders:DEFAULT_PH,
     locations:DEFAULT_LOCATIONS,catOrder:DEFAULT_CAT_ORDER,eqTypes:[...DEFAULT_CAT_ORDER],
     categories:DEFAULT_CATEGORIES,
@@ -241,6 +274,7 @@ function readDB(){
     if(d.emailSettings.approveTemplateId===undefined) d.emailSettings.approveTemplateId='';
     if(!d.resetTokens) d.resetTokens={};
     if(!Array.isArray(d.feedback)) d.feedback=[];
+    if(!d.guide) d.guide=defaultGuide();   // 只在不存在時建立；預設的範本文章為「草稿」，不會公開
     // 學期：只在欄位不存在時建立；既有紀錄/社員一律歸到「第一個學期」，不刪、不改任何其他資料。
     if(!d.semesters||!d.semesters.length) d.semesters=[{id:'s1',name:'初始學期（既有資料）',startedAt:null}];
     if(!d.currentSemester) d.currentSemester=d.semesters[d.semesters.length-1].id;
@@ -647,6 +681,7 @@ const server=http.createServer(async(req,res)=>{
 
     // ── Static ──
     if(m==='GET'&&(p==='/'||p==='/index.html'))return fs.createReadStream(path.join(ROOT,'index.html')).pipe(res);
+    if(m==='GET'&&(p==='/guide'||p==='/guide.html'))return fs.createReadStream(path.join(ROOT,'guide.html')).pipe(res);
     if(m==='GET'&&p==='/admin')return fs.createReadStream(path.join(ROOT,'admin.html')).pipe(res);
     if(m==='GET'&&p==='/api/health')return json(res,200,{ok:true,records:db.records.length,members:db.members.length,equipment:db.equipment.length});
 
@@ -680,6 +715,14 @@ const server=http.createServer(async(req,res)=>{
     // ── Public: category list only (same adminOnly filtering as /api/public-state) ──
     if(m==='GET'&&p==='/api/categories'){
       return json(res,200,{categories:(db.categories||[]).filter(c=>!c.adminOnly)});
+    }
+
+    // ── Public: 器材教學（只送出「已發佈」的文章）──
+    if(m==='GET'&&p==='/api/guide'){
+      const g=db.guide||{};
+      if(g.enabled===false)return json(res,200,{enabled:false});
+      return json(res,200,{enabled:true,title:g.title,intro:g.intro,categories:g.categories||[],
+        articles:(g.articles||[]).filter(a=>a.published).sort((a,b)=>(a.order||0)-(b.order||0)).map(a=>({id:a.id,title:a.title,category:a.category,summary:a.summary,sections:a.sections,updatedAt:a.updatedAt}))});
     }
 
     // ── Public: 意見回饋設定與送出 ──
@@ -1287,6 +1330,49 @@ const server=http.createServer(async(req,res)=>{
         out.growth={recent90:recent.length,avgRecordBytes:Math.round(avg),bytesPerDay:Math.round(recent.length/90*avg)};
       }catch(e){}
       return json(res,200,out);
+    }
+
+    // ── Admin: 器材教學（逐篇存取，不會整批覆蓋）──
+    if(m==='GET'&&p==='/api/admin/guide'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      return json(res,200,db.guide||{});
+    }
+    if(m==='POST'&&p==='/api/admin/guide/settings'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=await bodyJSON(req);
+      const cats=(Array.isArray(b.categories)?b.categories:[]).map(x=>String(x).trim()).filter(Boolean).slice(0,20);
+      db.guide={...db.guide,enabled:b.enabled!==false,title:String(b.title||'').trim().slice(0,30)||'器材教學',intro:String(b.intro||'').trim().slice(0,300),categories:cats.length?cats:(db.guide.categories||[])};
+      writeDB(db);
+      return json(res,200,{ok:true,guide:db.guide});
+    }
+    if(m==='POST'&&p==='/api/admin/guide/article'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=await bodyJSON(req);
+      const title=String(b.title||'').trim();
+      if(!title)return json(res,400,{error:'請輸入標題'});
+      const secs=(Array.isArray(b.sections)?b.sections:[]).slice(0,30).map(x=>({heading:String(x.heading||'').trim().slice(0,60),body:String(x.body||'').slice(0,20000)})).filter(x=>x.heading||x.body);
+      const arts=db.guide.articles||[];
+      let a=b.id?arts.find(x=>x.id===b.id):null;
+      const fields={title:title.slice(0,80),category:String(b.category||'').trim().slice(0,30),summary:String(b.summary||'').trim().slice(0,300),sections:secs,published:!!b.published,updatedAt:new Date().toISOString()};
+      if(a)Object.assign(a,fields);
+      else{a={id:'g'+Date.now(),order:arts.length?Math.max(...arts.map(x=>x.order||0))+1:1,...fields};arts.push(a);}
+      db.guide.articles=arts;
+      writeDB(db);
+      return json(res,200,{ok:true,article:a});
+    }
+    if(m==='POST'&&p==='/api/admin/guide/order'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=await bodyJSON(req);const ids=Array.isArray(b.ids)?b.ids:[];
+      (db.guide.articles||[]).forEach(a=>{const i=ids.indexOf(a.id);if(i>=0)a.order=i+1;});
+      writeDB(db);
+      return json(res,200,{ok:true});
+    }
+    if(m==='DELETE'&&p.match(/^\/api\/admin\/guide\/article\/[^/]+$/)){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const id=p.split('/')[5];
+      db.guide.articles=(db.guide.articles||[]).filter(x=>x.id!==id);
+      writeDB(db);
+      return json(res,200,{ok:true});
     }
 
     // ── Admin: 意見回饋 ──

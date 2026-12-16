@@ -145,6 +145,12 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 #mem-menu button:hover{background:#f3f4f6}
 #mem-menu button.danger{color:#dc2626}
 #mem-menu button.danger:hover{background:#fef2f2}
+.g-body{font-size:14px;line-height:1.7;color:#1f2937}.g-body p{margin:6px 0}.g-body h3,.g-body h4,.g-body h5{margin:12px 0 4px}
+.g-body ul,.g-body ol{margin:6px 0;padding-left:22px}.g-body img{max-width:100%;border-radius:8px;margin:6px 0}
+.g-note{background:#fffbeb;border-left:4px solid #f59e0b;padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13px}
+.g-video{position:relative;padding-top:56.25%;margin:8px 0}.g-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}
+.g-body a{color:#1d4ed8;word-break:break-all}
+
 </style>
 </head>
 <body>
@@ -270,6 +276,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
   <button class="nav-btn" onclick="showPage('equipment')">器材管理</button>
   <button class="nav-btn" onclick="showPage('stats')">統計</button>
   <button class="nav-btn" onclick="showPage('feedback')">回饋<span id="fb-badge" style="display:none;background:#ef4444;color:#fff;border-radius:9px;font-size:10px;padding:0 6px;margin-left:4px"></span></button>
+  <button class="nav-btn" onclick="showPage('guide')">教學</button>
   <button class="nav-btn" onclick="showPage('settings')">設定</button>
   <span id="admin-badge">管理員</span><button class="nav-btn" onclick="adminLogout()" style="color:#f87171;margin-left:8px">登出</button>
 </div>
@@ -529,6 +536,52 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
   </div><span class="text-muted" id="fb-count" style="font-size:12px"></span></div></div>
   <div id="fb-list"></div>
 </div>
+
+<div class="page" id="page-guide">
+  <div class="section-header"><h2>器材教學</h2><button class="btn btn-primary" onclick="openGuideEditor('')">＋ 新增文章</button></div>
+  <div class="card" style="margin-bottom:10px;background:#f0f9ff;border-color:#bae6fd">
+    <div style="font-size:13px">這裡編輯相機、攝影機、導播機、燈光、線材等器材的<strong>基本介紹、使用方法、維護保養</strong>。「已發佈」的文章會出現在公開頁面，社員用連結就能看（不需登入）。<br>
+    <span class="text-muted">系統已先放好幾篇<strong>草稿範本</strong>（通用內容），請依社內實際機型修改後再按「發佈」。</span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">
+      <input type="text" id="guide-link" readonly style="flex:1;min-width:220px;padding:6px 9px;font-size:12px;background:#fff">
+      <button type="button" class="btn btn-sm" onclick="copyGuideLink()">📋 複製連結</button>
+      <button type="button" class="btn btn-sm" onclick="window.open('/guide','_blank')">🌐 開啟公開頁面</button>
+      <button type="button" class="btn btn-sm" onclick="var e=document.getElementById('guide-settings');e.style.display=e.style.display==='none'?'block':'none'">⚙️ 頁面設定</button>
+    </div>
+    <div id="guide-settings" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #bae6fd">
+      <label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="gs-enabled" style="width:auto"> 開放公開頁面（取消勾選後，連結會顯示「未開放」）</label>
+      <div class="inline-form" style="margin-top:8px"><div style="flex:1"><label>頁面標題</label><input type="text" id="gs-title" maxlength="30"></div></div>
+      <label style="margin-top:8px">頁面說明</label><textarea id="gs-intro" rows="2" maxlength="300"></textarea>
+      <label style="margin-top:8px">分類（一行一個，順序即顯示順序）</label><textarea id="gs-cats" rows="5"></textarea>
+      <button type="button" class="btn btn-primary" style="margin-top:8px" onclick="saveGuideSettings()">儲存頁面設定</button>
+    </div>
+  </div>
+  <div class="rec-toolbar"><div class="rt-row"><div class="rt-group">
+    <div class="rt-search" style="min-width:180px"><span>🔍</span><input type="text" id="gl-q" placeholder="搜尋文章" oninput="renderGuideList()"></div>
+    <select id="gl-cat" onchange="renderGuideList()"></select>
+    <select id="gl-st" onchange="renderGuideList()"><option value="all">全部狀態</option><option value="pub">已發佈</option><option value="draft">草稿</option></select>
+  </div><span class="text-muted" id="gl-count" style="font-size:12px"></span></div></div>
+  <div id="guide-list"></div>
+</div>
+
+<div class="modal-bg" id="modal-guide">
+  <div class="modal" style="width:720px;max-height:92vh;overflow:auto">
+    <h3 id="ge-heading">編輯文章</h3>
+    <input type="hidden" id="ge-id">
+    <div class="inline-form"><div style="flex:2"><label>標題 *</label><input type="text" id="ge-title" maxlength="80" placeholder="例：Sony A7 系列相機基本使用"></div>
+      <div style="flex:1"><label>分類</label><select id="ge-cat"></select></div></div>
+    <label style="margin-top:8px">簡短說明（顯示在標題下方）</label><input type="text" id="ge-summary" maxlength="300">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><label style="margin:0">內容段落（可自由新增、排序）</label>
+      <span style="display:flex;gap:4px;flex-wrap:wrap"><button type="button" class="btn btn-sm" onclick="geAddSec('基本介紹')">＋基本介紹</button><button type="button" class="btn btn-sm" onclick="geAddSec('如何使用')">＋如何使用</button><button type="button" class="btn btn-sm" onclick="geAddSec('維護與保養')">＋維護與保養</button><button type="button" class="btn btn-sm" onclick="geAddSec('注意事項')">＋注意事項</button><button type="button" class="btn btn-sm" onclick="geAddSec('')">＋自訂段落</button></span></div>
+    <div id="ge-secs"></div>
+    <details style="margin-top:8px;font-size:12px;color:#6b7280"><summary style="cursor:pointer">📝 排版小技巧</summary>
+      <div style="line-height:1.8;margin-top:4px">• <code>## 小標題</code>　• <code>- 項目</code>（清單）　• <code>1. 步驟</code>（編號）　• <code>**粗體**</code>　• <code>&gt; 重要提醒</code>（黃色提示框）<br>
+      • 圖片：<code>![說明](https://圖片網址)</code>　• 單獨一行貼 YouTube 網址會自動變成影片　• 網址會自動變連結</div></details>
+    <label style="display:flex;align-items:center;gap:6px;font-weight:400;margin-top:10px"><input type="checkbox" id="ge-pub" style="width:auto"> 發佈（勾選後才會出現在公開頁面）</label>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('modal-guide')">取消</button><button class="btn" onclick="geShowPreview()">👁 預覽</button><button class="btn btn-primary" onclick="saveGuideArticle()">儲存</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-guide-prev"><div class="modal" style="width:680px;max-height:90vh;overflow:auto"><h3 id="gp-title"></h3><div id="gp-body"></div><div class="modal-footer"><button class="btn" onclick="closeModal('modal-guide-prev')">關閉預覽</button></div></div></div>
 
 <div class="page" id="page-stats">
   <div class="section-header"><h2>器材借用統計</h2></div>
@@ -1516,9 +1569,119 @@ async function loadStorage(){
     html+='<p class="text-muted" style="font-size:11px;margin-top:10px">備註：Volume 容量是你在 Northflank 設定的大小，可在 Northflank 後台擴充。</p>';
     el.innerHTML=html;
     const warn=v&&v.total&&v.used/v.total>=0.8;
-    const sb=document.querySelectorAll('.nav-btn')[6];
+    const sb=document.querySelectorAll('.nav-btn')[7];
     if(sb)sb.innerHTML=warn?'設定 <span style="color:#ef4444">●</span>':'設定';
   }catch(e){el.innerHTML='<div style="color:#b91c1c">讀取失敗：'+escHtml(e.message)+'</div>';}
+}
+function gEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function gInline(t){
+  t=gEsc(t);
+  t=t.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/g,'<img src="$2" alt="$1" loading="lazy">');
+  t=t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  t=t.replace(/(^|[\s>])(https?:\/\/[^\s<"]+)/g,function(m,p,u){return p+'<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>';});
+  t=t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+  return t;
+}
+function gYt(line){
+  var m=/^https?:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{6,15})\S*$/.exec(line.trim());
+  return m?'<div class="g-video"><iframe src="https://www.youtube.com/embed/'+m[1]+'" allowfullscreen loading="lazy"></iframe></div>':null;
+}
+function renderGuideMd(src){
+  var lines=String(src||'').replace(/\r/g,'').split('\n'),out=[],list=null,para=[];
+  function flushP(){if(para.length){out.push('<p>'+para.map(gInline).join('<br>')+'</p>');para=[];}}
+  function flushL(){if(list){out.push('<'+list.t+'>'+list.items.map(function(i){return '<li>'+gInline(i)+'</li>';}).join('')+'</'+list.t+'>');list=null;}}
+  lines.forEach(function(raw){
+    var l=raw.trimEnd(),m;
+    if(!l.trim()){flushP();flushL();return;}
+    var yt=gYt(l);if(yt){flushP();flushL();out.push(yt);return;}
+    if(m=/^(#{1,3})\s+(.*)$/.exec(l)){flushP();flushL();out.push('<h'+(m[1].length+2)+'>'+gInline(m[2])+'</h'+(m[1].length+2)+'>');return;}
+    if(m=/^>\s?(.*)$/.exec(l)){flushP();flushL();out.push('<div class="g-note">'+gInline(m[1])+'</div>');return;}
+    if(m=/^[-*]\s+(.*)$/.exec(l)){flushP();if(!list||list.t!=='ul'){flushL();list={t:'ul',items:[]};}list.items.push(m[1]);return;}
+    if(m=/^\d+[.)]\s+(.*)$/.exec(l)){flushP();if(!list||list.t!=='ol'){flushL();list={t:'ol',items:[]};}list.items.push(m[1]);return;}
+    flushL();para.push(l);
+  });
+  flushP();flushL();
+  return out.join('');
+}
+
+// ═══ 器材教學 ═══
+let guideData={articles:[],categories:[]},geSecs=[];
+async function loadGuide(){
+  try{guideData=await api('/api/admin/guide');}catch(e){alert('讀取教學失敗：'+e.message);return;}
+  guideData.articles=guideData.articles||[];guideData.categories=guideData.categories||[];
+  document.getElementById('guide-link').value=location.origin+'/guide';
+  document.getElementById('gs-enabled').checked=guideData.enabled!==false;
+  document.getElementById('gs-title').value=guideData.title||'';document.getElementById('gs-intro').value=guideData.intro||'';
+  document.getElementById('gs-cats').value=guideData.categories.join('\n');
+  const cs=document.getElementById('gl-cat'),cur=cs.value;
+  const cats=[...new Set([...guideData.categories,...guideData.articles.map(x=>x.category).filter(Boolean)])];
+  cs.innerHTML='<option value="all">全部分類</option>'+cats.map(c=>`<option>${escHtml(c)}</option>`).join('');cs.value=cats.includes(cur)?cur:'all';
+  renderGuideList();
+}
+function copyGuideLink(){const i=document.getElementById('guide-link');i.select();try{navigator.clipboard.writeText(i.value);}catch(e){document.execCommand('copy');}alert('已複製連結，可以貼到群組給社員');}
+function sortedGuide(){return guideData.articles.slice().sort((a,b)=>(a.order||0)-(b.order||0));}
+function renderGuideList(){
+  const q=(document.getElementById('gl-q').value||'').toLowerCase(),c=document.getElementById('gl-cat').value,st=document.getElementById('gl-st').value;
+  const all=sortedGuide();
+  const list=all.filter(x=>(c==='all'||x.category===c)&&(st==='all'||(st==='pub')===!!x.published)&&(!q||(x.title+x.summary+(x.sections||[]).map(s=>s.heading+s.body).join('')).toLowerCase().includes(q)));
+  document.getElementById('gl-count').textContent=`共 ${all.length} 篇，已發佈 ${all.filter(x=>x.published).length} 篇`;
+  document.getElementById('guide-list').innerHTML=list.length?list.map(x=>`<div class="card" style="margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <div style="flex:1;min-width:200px"><div style="font-weight:600">${escHtml(x.title)}</div>
+      <div style="font-size:12px;margin-top:3px"><span class="badge" style="background:#e0e7ff;color:#3730a3">${escHtml(x.category||'未分類')}</span>
+      <span class="badge" style="background:${x.published?'#dcfce7':'#f3f4f6'};color:${x.published?'#166534':'#6b7280'}">${x.published?'已發佈':'草稿'}</span>
+      <span class="text-muted">${(x.sections||[]).length} 個段落${x.updatedAt?'・更新於 '+fmtCreated(x.updatedAt):'・範本尚未修改'}</span></div></div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap">
+      <button class="btn btn-sm" title="上移" onclick="moveGuide('${x.id}',-1)">↑</button><button class="btn btn-sm" title="下移" onclick="moveGuide('${x.id}',1)">↓</button>
+      <button class="btn btn-sm" onclick="openGuideEditor('${x.id}')">編輯</button>
+      <button class="btn btn-sm ${x.published?'':'btn-primary'}" onclick="toggleGuidePub('${x.id}')">${x.published?'取消發佈':'發佈'}</button>
+      <button class="btn btn-sm btn-danger" onclick="delGuide('${x.id}')">刪除</button></div></div>`).join(''):'<div style="text-align:center;padding:36px;color:#9ca3af">沒有符合的文章</div>';
+}
+async function saveGuideSettings(){
+  try{await api('/api/admin/guide/settings',{method:'POST',body:JSON.stringify({enabled:document.getElementById('gs-enabled').checked,title:document.getElementById('gs-title').value,intro:document.getElementById('gs-intro').value,categories:document.getElementById('gs-cats').value.split('\n')})});await loadGuide();alert('已儲存');}catch(e){alert('儲存失敗：'+e.message);}
+}
+function geRenderSecs(){
+  document.getElementById('ge-secs').innerHTML=geSecs.map((s,i)=>`<div style="border:1px solid #e5e7eb;border-radius:8px;padding:8px;margin-top:8px">
+    <div style="display:flex;gap:6px;align-items:center"><input type="text" value="${escHtml(s.heading)}" placeholder="段落標題" oninput="geSecs[${i}].heading=this.value" style="flex:1;font-weight:600">
+      <button type="button" class="btn btn-sm" onclick="geMove(${i},-1)">↑</button><button type="button" class="btn btn-sm" onclick="geMove(${i},1)">↓</button><button type="button" class="btn btn-sm btn-danger" onclick="geDel(${i})">✕</button></div>
+    <textarea rows="7" oninput="geSecs[${i}].body=this.value" placeholder="內容…（可用 - 清單、1. 步驟、**粗體**、> 提醒）" style="margin-top:6px;font-family:inherit">${escHtml(s.body)}</textarea></div>`).join('')||'<div class="text-muted" style="padding:10px;font-size:12px">還沒有段落，請按上方按鈕新增</div>';
+}
+function geAddSec(h){geSecs.push({heading:h,body:''});geRenderSecs();}
+function geMove(i,d){const j=i+d;if(j<0||j>=geSecs.length)return;[geSecs[i],geSecs[j]]=[geSecs[j],geSecs[i]];geRenderSecs();}
+function geDel(i){if(!geSecs[i].body.trim()||confirm('刪除這個段落？'))geSecs.splice(i,1),geRenderSecs();}
+function openGuideEditor(id){
+  const x=id?guideData.articles.find(a=>a.id===id):null;
+  document.getElementById('ge-heading').textContent=x?'編輯文章':'新增文章';
+  document.getElementById('ge-id').value=x?x.id:'';
+  document.getElementById('ge-title').value=x?x.title:'';document.getElementById('ge-summary').value=x?x.summary||'':'';
+  const cats=[...new Set([...(guideData.categories||[]),...(x&&x.category?[x.category]:[])])];
+  document.getElementById('ge-cat').innerHTML=cats.map(c=>`<option>${escHtml(c)}</option>`).join('');
+  document.getElementById('ge-cat').value=x?x.category:(cats[0]||'');
+  document.getElementById('ge-pub').checked=x?!!x.published:false;
+  geSecs=x?(x.sections||[]).map(s=>({...s})):[{heading:'基本介紹',body:''},{heading:'如何使用',body:''},{heading:'維護與保養',body:''}];
+  geRenderSecs();openModal('modal-guide');
+}
+function geShowPreview(){
+  document.getElementById('gp-title').textContent=document.getElementById('ge-title').value||'（未命名）';
+  document.getElementById('gp-body').innerHTML=geSecs.map(s=>`<div>${s.heading?`<h4 style="margin:14px 0 2px;color:#1e3a8a;border-left:4px solid #1d4ed8;padding-left:8px">${escHtml(s.heading)}</h4>`:''}<div class="g-body">${renderGuideMd(s.body)}</div></div>`).join('');
+  openModal('modal-guide-prev');
+}
+async function saveGuideArticle(){
+  const body={id:document.getElementById('ge-id').value||undefined,title:document.getElementById('ge-title').value,category:document.getElementById('ge-cat').value,summary:document.getElementById('ge-summary').value,published:document.getElementById('ge-pub').checked,sections:geSecs};
+  try{await api('/api/admin/guide/article',{method:'POST',body:JSON.stringify(body)});closeModal('modal-guide');await loadGuide();}catch(e){alert('儲存失敗：'+e.message);}
+}
+async function toggleGuidePub(id){
+  const x=guideData.articles.find(a=>a.id===id);if(!x)return;
+  try{await api('/api/admin/guide/article',{method:'POST',body:JSON.stringify({...x,published:!x.published})});await loadGuide();}catch(e){alert('操作失敗：'+e.message);}
+}
+async function delGuide(id){
+  const x=guideData.articles.find(a=>a.id===id);
+  if(!confirm(`確定刪除「${x?x.title:''}」？刪除後無法復原。`))return;
+  try{await api('/api/admin/guide/article/'+id,{method:'DELETE'});await loadGuide();}catch(e){alert('刪除失敗：'+e.message);}
+}
+async function moveGuide(id,d){
+  const ids=sortedGuide().map(x=>x.id),i=ids.indexOf(id),j=i+d;if(j<0||j>=ids.length)return;
+  [ids[i],ids[j]]=[ids[j],ids[i]];
+  try{await api('/api/admin/guide/order',{method:'POST',body:JSON.stringify({ids})});ids.forEach((x,k)=>{const a=guideData.articles.find(y=>y.id===x);if(a)a.order=k+1;});renderGuideList();}catch(e){alert('排序失敗：'+e.message);}
 }
 async function loadAdminState(){
   const d=await api('/api/admin/state');
@@ -1541,11 +1704,12 @@ function showPage(p){
   document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('active'));
   document.getElementById('page-'+p).classList.add('active');
-  const idx=['borrow','records','members','equipment','stats','feedback','settings'].indexOf(p);
+  const idx=['borrow','records','members','equipment','stats','feedback','guide','settings'].indexOf(p);
   if(idx>=0)document.querySelectorAll('.nav-btn')[idx].classList.add('active');
   if(p==='records')renderRecords();
   if(p==='members')renderMembers();
   if(p==='feedback')loadFeedback();
+  if(p==='guide')loadGuide();
   if(p==='equipment')renderEquipment();
   if(p==='stats')renderStats();
 }
