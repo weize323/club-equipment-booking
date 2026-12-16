@@ -579,7 +579,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
       <div style="line-height:1.8;margin-top:4px">• <code>## 小標題</code>　• <code>- 項目</code>（清單）　• <code>1. 步驟</code>（編號）　• <code>**粗體**</code>　• <code>&gt; 重要提醒</code>（黃色提示框）<br>
       • 圖片：<code>![說明](https://圖片網址)</code>　• 單獨一行貼 YouTube 網址會自動變成影片　• 網址會自動變連結</div></details>
     <label style="display:flex;align-items:center;gap:6px;font-weight:400;margin-top:10px"><input type="checkbox" id="ge-pub" style="width:auto"> 發佈（勾選後才會出現在公開頁面）</label>
-    <div class="modal-footer"><button class="btn" onclick="closeModal('modal-guide')">取消</button><button class="btn" onclick="geShowPreview()">👁 預覽</button><button class="btn btn-primary" onclick="saveGuideArticle()">儲存</button></div>
+    <div class="modal-footer"><button class="btn" id="ge-reset" style="display:none;margin-right:auto" onclick="resetGuideSeed()" title="用系統最新版範本覆蓋這篇">↻ 還原為最新範本</button><button class="btn" onclick="closeModal('modal-guide')">取消</button><button class="btn" onclick="geShowPreview()">👁 預覽</button><button class="btn btn-primary" onclick="saveGuideArticle()">儲存</button></div>
   </div>
 </div>
 <div class="modal-bg" id="modal-guide-prev"><div class="modal" style="width:680px;max-height:90vh;overflow:auto"><h3 id="gp-title"></h3><div id="gp-body"></div><div class="modal-footer"><button class="btn" onclick="closeModal('modal-guide-prev')">關閉預覽</button></div></div></div>
@@ -1683,12 +1683,19 @@ function openGuideEditor(id){
   document.getElementById('ge-cat').value=x?x.category:(cats[0]||'');
   document.getElementById('ge-pub').checked=x?!!x.published:false;
   geSecs=x?(x.sections||[]).map(s=>({...s})):[{heading:'基本介紹',body:''},{heading:'如何使用',body:''},{heading:'維護與保養',body:''}];
-  geRenderSecs();openModal('modal-guide');
+  geRenderSecs();
+  document.getElementById('ge-reset').style.display=(x&&(guideData.seedIds||[]).includes(x.id))?'':'none';
+  openModal('modal-guide');
 }
 function geShowPreview(){
   document.getElementById('gp-title').textContent=document.getElementById('ge-title').value||'（未命名）';
   document.getElementById('gp-body').innerHTML=geSecs.map(s=>`<div>${s.heading?`<h4 style="margin:14px 0 2px;color:#1e3a8a;border-left:4px solid #1d4ed8;padding-left:8px">${escHtml(s.heading)}</h4>`:''}<div class="g-body">${renderGuideMd(s.body)}</div></div>`).join('');
   openModal('modal-guide-prev');
+}
+async function resetGuideSeed(){
+  const id=document.getElementById('ge-id').value;
+  if(!confirm('用系統最新版範本覆蓋這篇？\n\n你對這篇的修改（內容、段落、你插入的圖片）都會被取代，無法復原。發佈狀態與排序不會變。'))return;
+  try{await api('/api/admin/guide/reset-seed',{method:'POST',body:JSON.stringify({id})});closeModal('modal-guide');await loadGuide();alert('已還原為最新範本');}catch(e){alert('還原失敗：'+e.message);}
 }
 async function saveGuideArticle(){
   const body={id:document.getElementById('ge-id').value||undefined,title:document.getElementById('ge-title').value,category:document.getElementById('ge-cat').value,summary:document.getElementById('ge-summary').value,published:document.getElementById('ge-pub').checked,sections:geSecs};
