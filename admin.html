@@ -2763,12 +2763,22 @@ const MEM_SORTS={
   officer:(a,b)=>(b.isOfficer?1:0)-(a.isOfficer?1:0),
   name:(a,b)=>String(a.name||'').localeCompare(String(b.name||''),'zh-Hant'),
   sid:(a,b)=>String(a.sid||'').localeCompare(String(b.sid||''),'zh-Hant',{numeric:true}),
-  dept:(a,b)=>String(a.dept||'').localeCompare(String(b.dept||''),'zh-Hant',{numeric:true}),
+  dept:(a,b)=>MEM_SORTS.major(a,b)||MEM_SORTS.grade(a,b)||parseDept(a.dept).cls.localeCompare(parseDept(b.dept).cls,'zh-Hant'),
+  major:(a,b)=>parseDept(a.dept).major.localeCompare(parseDept(b.dept).major,'zh-Hant'),
+  grade:(a,b)=>parseDept(a.dept).grade-parseDept(b.dept).grade,
   tasks:(a,b)=>(b.taskCount||0)-(a.taskCount||0),
   avail:(a,b)=>memberAvail(b)-memberAvail(a)
 };
+// 系級 = 科系 + 年級（+班別），例：「企管二乙」→ 科系 企管／年級 2／班 乙；解析不出年級的排在最後
+function parseDept(s){
+  s=String(s||'').trim();
+  const N={'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'1':1,'2':2,'3':3,'4':4,'5':5,'6':6};
+  const m=s.match(/^(.*?)(?:學?系|學?科)?\s*([一二三四五六1-6])\s*(?:年級|年)?\s*([甲乙丙丁A-Da-d])?\s*班?$/);
+  if(!m)return {major:s,grade:99,cls:''};
+  return {major:m[1].trim(),grade:N[m[2]],cls:m[3]||''};
+}
 function memberAvail(m){return Math.max(0,Math.floor((m.taskCount||0)/(redeemThreshold||3))-(m.redeemedCount||0));}
-const MEM_SORT_LABELS={officer:'幹部優先',name:'姓名',sid:'學號',dept:'系級',tasks:'場次多→少',avail:'可兌換多→少'};
+const MEM_SORT_LABELS={officer:'幹部優先',name:'姓名',sid:'學號',dept:'系級（科系＋年級）',major:'科系',grade:'年級（低→高）',tasks:'場次多→少',avail:'可兌換多→少'};
 function memSortKeys(){
   if(Array.isArray(uiPrefs.memSortKeys))return uiPrefs.memSortKeys.filter(k=>MEM_SORTS[k]);
   const o=uiPrefs.memSort;return o&&o!=='manual'&&MEM_SORTS[o]?[o]:[];
@@ -2826,7 +2836,7 @@ function renderMembers(){
   const mq=(document.getElementById('mem-search')?.value||'').trim().toLowerCase();
   const mrole=document.getElementById('mem-role')?.value||'all';
   const memKeys=memSortKeys(),manualSort=!memKeys.length;
-  {const sb=document.getElementById('mem-sort-btn');if(sb){sb.textContent='排序：'+(manualSort?'手動':memKeys.map(k=>MEM_SORT_LABELS[k]).join('＋'))+' ▾';sb.style.borderColor=manualSort?'':'#93c5fd';sb.style.background=manualSort?'':'#eff6ff';}}
+  {const sb=document.getElementById('mem-sort-btn');if(sb){sb.textContent='排序：'+(manualSort?'手動':memKeys.map(k=>MEM_SORT_LABELS[k].replace(/（.*/,'')).join('＋'))+' ▾';sb.style.borderColor=manualSort?'':'#93c5fd';sb.style.background=manualSort?'':'#eff6ff';}}
   const viewMembers=members.filter(m=>memInView(m,memView)&&(mrole==='all'||(mrole==='officer')===!!m.isOfficer)&&
     (!mq||[m.name,m.sid,m.dept].some(x=>String(x||'').toLowerCase().includes(mq))));
   {const hh=document.getElementById('mem-sort-hint');if(hh)hh.textContent=manualSort?'☰ 拖曳社員列可調整順序':'目前依排序選項顯示，改回「手動」才能拖曳';}
