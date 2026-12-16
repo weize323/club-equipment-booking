@@ -355,6 +355,9 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
         <option value="all">全部類別</option><option value="personal">個人借用</option>
         <option value="event">成發拍攝</option><option value="task">社內任務</option>
       </select>
+      <select id="rec-semester" onchange="setSemView('recSemester',this.value)" title="學期" style="width:auto;padding:6px 9px;border:1px solid #d1d5db;border-radius:7px;font-size:12px;outline:none;font-family:inherit"></select>
+      <button type="button" class="btn btn-sm" onclick="openSemesterModal()">🗓 學期管理</button>
+      <button type="button" class="btn btn-sm" onclick="openTaskLookup()">🎬 任務場次查詢</button>
       <select id="rec-sort" onchange="setRecSort(this.value)" title="排序方式" style="width:auto;padding:6px 9px;border:1px solid #d1d5db;border-radius:7px;font-size:12px;outline:none;font-family:inherit">
         <option value="manual">排序：手動（可拖移）</option>
         <option value="start-desc">借出時間：新→舊</option>
@@ -405,6 +408,9 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm" onclick="backfillRedeem()">🔄 補算舊的練習借用</button>
       <button type="button" class="btn btn-sm" onclick="auditRedeem()">🔍 核對已兌換</button>
       <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap" title="取消勾選：幹部的練習借用不會算進已兌換"><input type="checkbox" id="redeem-count-officers" onchange="setRedeemCountOfficers(this.checked)" style="width:auto"> 幹部的練習借用也計入已兌換</label>
+      <select id="mem-semester" onchange="setSemView('memSemester',this.value)" title="學期" style="width:auto;padding:6px 9px;border:1px solid #d1d5db;border-radius:7px;font-size:12px;outline:none;font-family:inherit"></select>
+      <button type="button" class="btn btn-sm" onclick="openImportModal()">📥 匯入社員（Excel）</button>
+      <button type="button" class="btn btn-sm" onclick="openSemesterModal()">🗓 學期管理</button>
       <button type="button" class="btn btn-sm" onclick="toggleMemberColPanel()">⚙️ 顯示欄位</button></div>
     </div>
     <div id="member-col-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid #f0f0f0"></div>
@@ -735,6 +741,44 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
   </div>
 </div>
 
+<div class="modal-bg" id="modal-semester">
+  <div class="modal" style="width:560px">
+    <h3>🗓 學期管理</h3>
+    <p class="text-muted" style="font-size:12px;margin-bottom:8px">借用紀錄與社員名單可依學期檢視；「全部（總紀錄）」永遠看得到所有資料，任何學期的資料都不會被刪除。</p>
+    <div id="sem-list" style="margin-bottom:10px"></div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px">
+      <label>開始新學期</label>
+      <input type="text" id="sem-new-name" placeholder="新學期名稱，例：115-2">
+      <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:400"><input type="checkbox" id="sem-carry" checked style="width:auto"> 沿用上學期的社員名單（之後再個別標記退出）</label>
+      <div class="text-muted" style="font-size:11px;margin:4px 0 8px">之後新送出的借用申請會歸到新學期；場次／已兌換／可兌換繼續累積、不重算。</div>
+      <button class="btn btn-primary" onclick="startNewSemester()">開始新學期</button>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('modal-semester')">關閉</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-import">
+  <div class="modal" style="width:620px">
+    <h3>📥 匯入社員（Excel／CSV）</h3>
+    <p class="text-muted" style="font-size:12px;margin-bottom:8px">可直接用新生填的表單回覆（Google 表單可下載成 .xlsx／.csv）。第一列要是欄位標題。以「學號」比對：新人會新增、原有社員只會加入本學期，不會覆蓋已有資料。</p>
+    <input type="file" id="imp-file" accept=".xlsx,.xls,.csv" onchange="onImportFile(this)">
+    <div id="imp-map" style="display:none;margin-top:10px">
+      <div style="font-size:12px;font-weight:600;margin-bottom:4px">對應欄位（已自動猜測，可自行調整）</div>
+      <div id="imp-map-fields" class="inline-form" style="flex-wrap:wrap"></div>
+    </div>
+    <div id="imp-result"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('modal-import')">取消</button><button class="btn btn-primary" id="imp-go" style="display:none" onclick="doImport()">確定匯入</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="modal-tasklookup">
+  <div class="modal" style="width:600px">
+    <h3>🎬 任務場次查詢</h3>
+    <label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:12px"><input type="checkbox" id="tl-cur" checked style="width:auto" onchange="renderTaskLookupOptions()"> 只看本學期的任務</label>
+    <select id="tl-select" onchange="showTaskLookup(this.value)" style="margin-top:6px"></select>
+    <div id="tl-result"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('modal-tasklookup')">關閉</button></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="modal-edit-rec-eq">
   <div class="modal">
     <h3>修改借用器材</h3>
@@ -850,6 +894,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 // ═══ CLOUD API ═══
 async function api(url,opts={}){
@@ -863,7 +908,7 @@ async function apiPut(key,value){
 }
 
 // ═══ STATE (in-memory only, loaded from server) ═══
-let records=[],members=[],equipment=[],emailSettings={},placeholders={},locations=[],catOrder=[],categories=[],eqTypes=[],redeemThreshold=3,uiPrefs={};
+let records=[],members=[],equipment=[],emailSettings={},placeholders={},locations=[],catOrder=[],categories=[],eqTypes=[],redeemThreshold=3,uiPrefs={},semesters=[],currentSemester='';
 
 const TZ='Asia/Taipei';
 function nowTW(){return new Date(new Date().toLocaleString('en-US',{timeZone:TZ}))}
@@ -1109,11 +1154,163 @@ async function doLogin(){
     document.getElementById('login-err').style.display='block';
   }
 }
+// ═══ 學期 ═══（借用紀錄／社員管理可依學期檢視；永遠保留「全部（總紀錄）」）
+function semOf(r){return r.semester||(semesters[0]&&semesters[0].id)||'';}
+function semName(id){const s=semesters.find(x=>x.id===id);return s?s.name:'（未知學期）';}
+function semKey(view){return view==='current'?currentSemester:view;}
+function semOptionsHtml(view,extra){
+  return `<option value="current">📌 本學期（${escHtml(semName(currentSemester))}）</option>`+
+    semesters.filter(s=>s.id!==currentSemester).slice().reverse().map(s=>`<option value="${s.id}">${escHtml(s.name)}</option>`).join('')+
+    (extra||'')+`<option value="all">全部（總紀錄）</option>`;
+}
+function renderSemesterSelects(){
+  const rs=document.getElementById('rec-semester');
+  if(rs){rs.innerHTML=semOptionsHtml();rs.value=uiPrefs.recSemester||'current';}
+  const ms=document.getElementById('mem-semester');
+  if(ms){ms.innerHTML=semOptionsHtml(null,'<option value="left">已退出（不在本學期名單）</option>');ms.value=uiPrefs.memSemester||'current';}
+}
+async function setSemView(which,v){
+  uiPrefs[which]=v;
+  if(which==='recSemester')renderRecords();else renderMembers();
+  try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存設定失敗：'+e.message);}
+}
+function memInView(m,view){
+  const ms=m.semesters||[];
+  if(view==='all')return true;
+  if(view==='left')return !ms.includes(currentSemester);
+  return ms.includes(semKey(view));
+}
+function openSemesterModal(){
+  renderSemesterModal();openModal('modal-semester');
+}
+function renderSemesterModal(){
+  document.getElementById('sem-list').innerHTML=semesters.slice().reverse().map(s=>{
+    const nR=records.filter(r=>semOf(r)===s.id).length,nM=members.filter(m=>(m.semesters||[]).includes(s.id)).length;
+    return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:13px">
+      <span style="flex:1"><strong>${escHtml(s.name)}</strong>${s.id===currentSemester?' <span class="badge" style="background:#dcfce7;color:#166534">本學期</span>':''}
+        <span class="text-muted" style="font-size:11px">　借用 ${nR} 筆・社員 ${nM} 位${s.startedAt?'・開始於 '+fmtCreated(s.startedAt):''}</span></span>
+      <button class="btn btn-sm" onclick="renameSemester('${s.id}')">改名</button></div>`;
+  }).join('');
+}
+async function renameSemester(id){
+  const cur=semName(id);const n=prompt('學期名稱：',cur);
+  if(!n||n.trim()===cur)return;
+  try{const d=await api('/api/admin/semesters/rename',{method:'POST',body:JSON.stringify({id,name:n.trim()})});
+    semesters=d.semesters;renderSemesterModal();renderSemesterSelects();renderRecords();renderMembers();}catch(e){alert('改名失敗：'+e.message);}
+}
+async function startNewSemester(){
+  const name=document.getElementById('sem-new-name').value.trim();
+  if(!name){alert('請輸入新學期名稱，例如 115-2');return;}
+  const carry=document.getElementById('sem-carry').checked;
+  if(!confirm(`開始新學期「${name}」？\n\n・之後新送出的借用申請都會歸到「${name}」\n・目前的借用紀錄與社員資料全部保留在上一學期，不會刪除\n・${carry?'社員名單會先沿用上一學期（之後可個別標記退出、或用 Excel 匯入新社員）':'新學期的社員名單會是空的（再用 Excel 匯入或手動新增）'}\n・場次／已兌換／可兌換繼續累積，不會重算`))return;
+  try{
+    const d=await api('/api/admin/semesters/start',{method:'POST',body:JSON.stringify({name,carryMembers:carry})});
+    semesters=d.semesters;currentSemester=d.currentSemester;members=d.members||members;
+    document.getElementById('sem-new-name').value='';
+    uiPrefs.recSemester='current';uiPrefs.memSemester='current';
+    renderSemesterModal();renderSemesterSelects();renderRecords();renderMembers();
+  }catch(e){alert('開始新學期失敗：'+e.message);}
+}
+async function toggleMemberSemester(id,active){
+  try{
+    const d=await api(`/api/admin/members/${id}/semester`,{method:'POST',body:JSON.stringify({active})});
+    const i=members.findIndex(x=>x.id===id);if(i>=0)members[i]=d.member;
+    renderMembers();
+  }catch(e){alert('操作失敗：'+e.message);}
+}
+
+// ═══ Excel／表單匯入社員 ═══
+let _impRows=[],_impHeaders=[];
+const IMP_FIELDS=[['name','姓名',/姓名|名字|^name/i],['dept','系級',/系級|科系|系所|系別|班級|dept/i],['sid','學號',/學號|student|sid/i],['phone','電話',/電話|手機|phone|mobile/i],['email','Email',/e-?mail|信箱|電子郵件|mail/i]];
+function openImportModal(){
+  _impRows=[];_impHeaders=[];
+  document.getElementById('imp-file').value='';
+  document.getElementById('imp-map').style.display='none';
+  document.getElementById('imp-result').innerHTML='';
+  document.getElementById('imp-go').style.display='none';
+  openModal('modal-import');
+}
+async function onImportFile(inp){
+  const f=inp.files[0];if(!f)return;
+  try{
+    if(!window.XLSX){alert('Excel 讀取元件還沒載入，請稍候再試（需要網路連線）');return;}
+    const buf=await f.arrayBuffer();
+    const wb=XLSX.read(buf,{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
+    if(aoa.length<2){alert('檔案裡沒有資料列（第一列需要是欄位標題）');return;}
+    _impHeaders=aoa[0].map(h=>String(h).trim());
+    _impRows=aoa.slice(1).filter(r=>r.some(c=>String(c).trim()));
+    document.getElementById('imp-map').style.display='block';
+    document.getElementById('imp-map-fields').innerHTML=IMP_FIELDS.map(([k,label,re])=>{
+      const guess=_impHeaders.findIndex(h=>re.test(h));
+      return `<div><label>${label}${k==='name'?' *':''}</label><select id="imp-col-${k}" onchange="previewImport()"><option value="-1">（不匯入）</option>${_impHeaders.map((h,i)=>`<option value="${i}" ${i===guess?'selected':''}>${escHtml(h||'欄'+(i+1))}</option>`).join('')}</select></div>`;
+    }).join('');
+    previewImport();
+  }catch(e){alert('讀取檔案失敗：'+e.message);}
+}
+function importMappedRows(){
+  const col=k=>parseInt(document.getElementById('imp-col-'+k).value,10);
+  return _impRows.map(r=>{const o={};IMP_FIELDS.forEach(([k])=>{const c=col(k);o[k]=c>=0?String(r[c]||'').trim():'';});return o;});
+}
+async function previewImport(){
+  const rows=importMappedRows();
+  const el=document.getElementById('imp-result');
+  if(document.getElementById('imp-col-name').value==='-1'){el.innerHTML='<div class="text-muted">請先指定「姓名」欄位</div>';document.getElementById('imp-go').style.display='none';return;}
+  try{
+    const d=await api('/api/admin/members/import',{method:'POST',body:JSON.stringify({rows,dryRun:true})});
+    el.innerHTML=`<div style="font-size:13px;margin:8px 0">共 ${rows.length} 列：<strong style="color:#166534">新增 ${d.created}</strong>、<strong style="color:#1d4ed8">原有社員加入本學期 ${d.joined}</strong>、已在名單 ${d.already}${d.filled?`、補齊空白欄位 ${d.filled} 格`:''}${d.invalid.length?`、<span style="color:#b91c1c">無法匯入 ${d.invalid.length}</span>`:''}</div>
+      <div style="max-height:180px;overflow:auto;border:1px solid #e5e7eb;border-radius:6px;padding:6px;font-size:12px">${d.preview.slice(0,200).map(p=>`${escHtml(p.name)}　<span class="text-muted">${p.status}</span>`).join('<br>')}${d.invalid.length?'<br>'+d.invalid.map(x=>`<span style="color:#b91c1c">${escHtml(x)}</span>`).join('<br>'):''}</div>
+      <div class="text-muted" style="font-size:11px;margin-top:4px">已有的社員資料不會被覆蓋，只會補上原本空白的欄位。</div>`;
+    document.getElementById('imp-go').style.display=(d.created||d.joined||d.filled)?'':'none';
+  }catch(e){el.innerHTML='<div style="color:#b91c1c">預覽失敗：'+escHtml(e.message)+'</div>';}
+}
+async function doImport(){
+  const rows=importMappedRows();
+  if(!confirm('確定匯入？（新社員會加入本學期名單，原有資料不會被覆蓋）'))return;
+  try{
+    const d=await api('/api/admin/members/import',{method:'POST',body:JSON.stringify({rows})});
+    members=d.members||members;
+    closeModal('modal-import');renderMembers();
+    alert(`匯入完成：新增 ${d.created} 位、原有社員加入本學期 ${d.joined} 位${d.filled?`、補齊 ${d.filled} 格空白欄位`:''}。`);
+  }catch(e){alert('匯入失敗：'+e.message);}
+}
+
+// ═══ 任務場次查詢：選一個任務，列出誰去拍攝 ═══
+function openTaskLookup(){
+  renderTaskLookupOptions();openModal('modal-tasklookup');
+}
+function renderTaskLookupOptions(){
+  const onlyCur=document.getElementById('tl-cur').checked;
+  const taskRecs=records.filter(r=>r.cat==='task'&&!r.isQuickMark&&r.status!=='rejected'&&(r.taskName||'').trim()&&(!onlyCur||semOf(r)===currentSemester))
+    .sort((a,b)=>new Date(b.start)-new Date(a.start));
+  const sel=document.getElementById('tl-select');
+  sel.innerHTML='<option value="">請選擇任務場次…</option>'+taskRecs.map(r=>`<option value="${r.id}">${(r.start||'').slice(0,10)}｜${escHtml(r.taskName)}（${escHtml(r.name)}）</option>`).join('');
+  document.getElementById('tl-result').innerHTML='';
+}
+function showTaskLookup(id){
+  const el=document.getElementById('tl-result');
+  const r=records.find(x=>x.id===id);
+  if(!r){el.innerHTML='';return;}
+  // 同一個任務（同名稱、同一天）可能有多張借用單，一起列出
+  const day=(r.start||'').slice(0,10);
+  const group=records.filter(x=>x.cat==='task'&&!x.isQuickMark&&x.status!=='rejected'&&(x.taskName||'').trim()===(r.taskName||'').trim()&&(x.start||'').slice(0,10)===day);
+  const people=[];const seen=new Set();
+  group.forEach(x=>{
+    const add=(name,sid,role)=>{const k=(sid||'')+'|'+name;if(!name||seen.has(k))return;seen.add(k);people.push({name,sid,role,status:x.status});};
+    add(x.name,x.sid,'借用人');
+    (x.collabs||[]).forEach(c=>add(c.name,c.sid,'共同拍攝'));
+  });
+  el.innerHTML=`<div style="font-weight:600;font-size:14px;margin:6px 0">${escHtml(r.taskName)}　<span class="text-muted" style="font-weight:400;font-size:12px">${day}・${escHtml(semName(semOf(r)))}</span></div>
+    <div style="font-size:12px;margin-bottom:6px">拍攝人員共 <strong>${people.length}</strong> 位</div>
+    <table><thead><tr><th>姓名</th><th>學號</th><th>身分</th><th>狀態</th></tr></thead><tbody>${people.map(p=>`<tr><td>${escHtml(p.name)}</td><td>${escHtml(p.sid||'—')}</td><td>${p.role}</td><td>${p.status==='pending'?'<span class="badge badge-pending">審核中</span>':'已通過'}</td></tr>`).join('')}</tbody></table>`;
+}
 async function loadAdminState(){
   const d=await api('/api/admin/state');
   records=d.records||[];members=d.members||[];equipment=d.equipment||[];
   emailSettings=d.emailSettings||{};placeholders=d.placeholders||{};
-  locations=d.locations||[];catOrder=d.catOrder||[];categories=d.categories||[];eqTypes=d.eqTypes||[];redeemThreshold=d.redeemThreshold||3;uiPrefs=d.uiPrefs||{};
+  locations=d.locations||[];catOrder=d.catOrder||[];categories=d.categories||[];eqTypes=d.eqTypes||[];redeemThreshold=d.redeemThreshold||3;uiPrefs=d.uiPrefs||{};semesters=d.semesters||[];currentSemester=d.currentSemester||'';
+  renderSemesterSelects();
   refreshMemberDatalist();
   renderCatDropdowns();renderEqTypeOptions();renderEqTypeTabs();
   initPage();
@@ -1727,7 +1924,8 @@ function renderRecords(){
   const sf=document.getElementById('filter-status').value;
   const cf=document.getElementById('filter-cat').value;
   const q=(document.getElementById('filter-search').value||'').toLowerCase();
-  const computed=records.map(r=>({...r,cs:computeStatus(r)}));
+  const recView=uiPrefs.recSemester||'current';
+  const computed=records.filter(r=>recView==='all'||semOf(r)===semKey(recView)).map(r=>({...r,cs:computeStatus(r)}));
   let filtered=computed;
   if(sf!=='all')filtered=filtered.filter(r=>r.cs===sf);
   if(cf!=='all')filtered=filtered.filter(r=>r.cat===cf);
@@ -1742,7 +1940,7 @@ function renderRecords(){
   document.getElementById('records-stats').innerHTML=[
     {l:'審核中',n:counts.pending,c:'#f57f17'},{l:'尚未借出',n:counts.future,c:'#6a1b9a'},
     {l:'借用中',n:counts.active,c:'#e65100'},{l:'逾期',n:counts.overdue,c:'#dc2626'},
-    {l:'部分歸還',n:counts.partial,c:'#2e7d32'},{l:'已歸還',n:counts.done,c:'#6b7280'},{l:'未通過',n:counts.rejected,c:'#b91c1c'},{l:'總計',n:records.length,c:'#374151'}
+    {l:'部分歸還',n:counts.partial,c:'#2e7d32'},{l:'已歸還',n:counts.done,c:'#6b7280'},{l:'未通過',n:counts.rejected,c:'#b91c1c'},{l:recView==='all'?'總計':'本頁總計',n:computed.length,c:'#374151'}
   ].map(s=>`<div class="stat"><div class="stat-num" style="color:${s.c}">${s.n}</div><div class="stat-label">${s.l}</div></div>`).join('');
 
   const tbody=document.getElementById('records-body');
@@ -2128,9 +2326,11 @@ function renderMembers(){
     progress:'進度 <button type="button" class="btn btn-sm" style="padding:0 6px;font-size:11px" onclick="editRedeemThreshold()" title="修改規定次數">✏️ 規定次數</button>'};
   document.getElementById('members-head').innerHTML='<tr><th style="width:28px"></th>'+
     MEMBER_COLS.filter(([id])=>!memberColHidden(id)).map(([id])=>`<th>${labels[id]}</th>`).join('')+'<th>操作</th></tr>';
-  document.getElementById('members-empty').style.display=members.length?'none':'block';
-  if(!members.length){tbody.innerHTML='';return;}
-  tbody.innerHTML=members.map(m=>{
+  const memView=uiPrefs.memSemester||'current';
+  const viewMembers=members.filter(m=>memInView(m,memView));
+  document.getElementById('members-empty').style.display=viewMembers.length?'none':'block';
+  if(!viewMembers.length){tbody.innerHTML='';return;}
+  tbody.innerHTML=viewMembers.map(m=>{
     const T=redeemThreshold,tc=m.taskCount||0,earned=Math.floor(tc/T),prog=tc%T;
     const redeemed=m.redeemedCount||0,avail=Math.max(0,earned-redeemed);
     const officerBadge=m.isOfficer
@@ -2159,6 +2359,7 @@ function renderMembers(){
       <td>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
           ${officerBtn}
+          ${(m.semesters||[]).includes(currentSemester)?`<button class="btn btn-sm" title="本學期退出：資料與累積場次都保留" onclick="if(confirm('把「'+${JSON.stringify('X')}.replace('X',this.dataset.n)+'」標記為本學期退出？（資料與累積場次都保留，可隨時加回）'))toggleMemberSemester('${m.id}',false)" data-n="${escHtml(m.name)}">本學期退出</button>`:`<button class="btn btn-sm btn-success" onclick="toggleMemberSemester('${m.id}',true)">加回本學期</button>`}
           <button class="btn btn-sm" onclick="addTask('${m.id}')">+任務</button>
           <button class="btn btn-sm btn-danger" onclick="removeTask('${m.id}')">−任務</button>
           ${avail>0?`<button class="btn btn-sm btn-purple" onclick="redeemTask('${m.id}')">兌換</button>`:''}

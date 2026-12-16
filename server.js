@@ -170,7 +170,7 @@ const ALLOW_INITIAL_DB = process.env.ALLOW_INITIAL_DB === 'true';
 
 function initialDB(){
   return {version:4,password:makePw(process.env.ADMIN_PASSWORD||'admin123'),
-    records:[],members:[],equipment:DEFAULT_EQ,
+    records:[],semesters:[{id:"s1",name:"初始學期（既有資料）",startedAt:null}],currentSemester:"s1",members:[],equipment:DEFAULT_EQ,
     emailSettings:DEFAULT_EMAIL,placeholders:DEFAULT_PH,
     locations:DEFAULT_LOCATIONS,catOrder:DEFAULT_CAT_ORDER,eqTypes:[...DEFAULT_CAT_ORDER],
     categories:DEFAULT_CATEGORIES,
@@ -237,6 +237,12 @@ function readDB(){
     if(d.emailSettings.resetTemplateId===undefined) d.emailSettings.resetTemplateId='';
     if(d.emailSettings.approveTemplateId===undefined) d.emailSettings.approveTemplateId='';
     if(!d.resetTokens) d.resetTokens={};
+    // 學期：只在欄位不存在時建立；既有紀錄/社員一律歸到「第一個學期」，不刪、不改任何其他資料。
+    if(!d.semesters||!d.semesters.length) d.semesters=[{id:'s1',name:'初始學期（既有資料）',startedAt:null}];
+    if(!d.currentSemester) d.currentSemester=d.semesters[d.semesters.length-1].id;
+    const _firstSem=d.semesters[0].id;
+    if(d.members) d.members=d.members.map(m=>m.semesters===undefined?{...m,semesters:[_firstSem]}:m);
+    if(d.records) d.records=d.records.map(r=>r.semester===undefined?{...r,semester:_firstSem}:r);
     // Migrate equipment: add usableQty, cards, keep cardNumbers for compatibility.
     // migrateEquipment() itself only fills genuinely-missing sub-fields (see its own
     // null/undefined check for usableQty — 0 is preserved as a valid, intentional value).
@@ -756,7 +762,7 @@ const server=http.createServer(async(req,res)=>{
     if(m==='GET'&&p==='/api/admin/state'){
       if(!isAdmin(req))return json(res,401,{error:'未登入'});
       ensureEqTypes();
-      return json(res,200,{records:db.records,members:db.members,equipment:db.equipment,emailSettings:db.emailSettings,placeholders:db.placeholders,locations:db.locations,catOrder:db.catOrder,categories:db.categories,eqTypes:db.eqTypes,redeemThreshold:getThreshold(),uiPrefs:db.uiPrefs||{}});
+      return json(res,200,{records:db.records,members:db.members,equipment:db.equipment,emailSettings:db.emailSettings,placeholders:db.placeholders,locations:db.locations,catOrder:db.catOrder,categories:db.categories,eqTypes:db.eqTypes,redeemThreshold:getThreshold(),uiPrefs:db.uiPrefs||{},semesters:db.semesters,currentSemester:db.currentSemester});
     }
 
     // ── Admin bulk update any top-level key ──
@@ -1226,11 +1232,86 @@ const server=http.createServer(async(req,res)=>{
         phone:String(b.phone||'').trim(),
         email:String(b.email||'').trim(),
         isOfficer:!!b.isOfficer,
-        taskCount:0
+        taskCount:0,
+        semesters:[db.currentSemester]
       };
       db.members.push(mem);
       writeDB(db);
       return json(res,200,{ok:true,member:mem});
+    }
+
+    // ── Admin: 學期管理（只新增/改名/切換，絕不刪除任何紀錄或社員）──
+    if(m==='POST'&&p==='/api/admin/semesters/start'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=await bodyJSON(req);
+      const name=String(b.name||'').trim();
+      if(!name)return json(res,400,{error:'請輸入新學期名稱（例：115-2）'});
+      if(db.semesters.some(x=>x.name===name))return json(res,400,{error:'已有同名學期'});
+      const old=db.currentSemester;
+      const sem={id:'s'+Date.now(),name,startedAt:new Date().toISOString()};
+      db.semesters.push(sem);db.currentSemester=sem.id;
+      // 預設沿用上學期的社員（沒變動就不用重建）；之後再個別標記退出、或用 Excel 匯入新社員
+      if(b.carryMembers!==false){
+        db.members.forEach(x=>{if((x.semesters||[]).includes(old)&&!(x.semesters||[]).includes(sem.id))x.semesters=[...(x.semesters||[]),sem.id];});
+      }
+      writeDB(db);
+      return json(res,200,{ok:true,semesters:db.semesters,currentSemester:db.currentSemester,members:db.members});
+    }
+    if(m==='POST'&&p==='/api/admin/semesters/rename'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=await bodyJSON(req);
+      const sem=db.semesters.find(x=>x.id===b.id);
+      const name=String(b.name||'').trim();
+      if(!sem||!name)return json(res,400,{error:'資料不完整'});
+      if(db.semesters.some(x=>x.id!==sem.id&&x.name===name))return json(res,400,{error:'已有同名學期'});
+      sem.name=name;writeDB(db);
+      return json(res,200,{ok:true,semesters:db.semesters});
+    }
+    // 某位社員在「本學期」的名單中加入／退出（資料與累積場次都保留）
+    if(m==='POST'&&p.match(/^\/api\/admin\/members\/[^/]+\/semester$/)){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const memId=p.split('/')[4];
+      const b=await bodyJSON(req);
+      const mem=db.members.find(x=>x.id===memId);
+      if(!mem)return json(res,404,{error:'社員不存在'});
+      const sid=db.semesters.some(x=>x.id===b.semester)?b.semester:db.currentSemester;
+      const cur=new Set(mem.semesters||[]);
+      if(b.active)cur.add(sid);else cur.delete(sid);
+      mem.semesters=[...cur];
+      writeDB(db);
+      return json(res,200,{ok:true,member:mem});
+    }
+    // Excel／表單匯入社員：以學號（沒有學號才用姓名）比對。新人建立；舊人只加入本學期並補上「原本空白」的欄位，不覆蓋已有資料。
+    if(m==='POST'&&p==='/api/admin/members/import'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=await bodyJSON(req);
+      const rows=Array.isArray(b.rows)?b.rows.slice(0,2000):[];
+      const cur=db.currentSemester;
+      const res2={created:0,joined:0,already:0,filled:0,invalid:[],preview:[]};
+      let n=0;
+      for(const r of rows){
+        const name=String(r.name||'').trim(),sid=String(r.sid||'').trim();
+        if(!name){res2.invalid.push('缺少姓名'+(sid?`（${sid}）`:''));continue;}
+        const f={dept:String(r.dept||'').trim(),phone:String(r.phone||'').trim(),email:String(r.email||'').trim()};
+        let mem=sid?db.members.find(x=>String(x.sid||'').trim()===sid):db.members.filter(x=>x.name===name).length===1?db.members.find(x=>x.name===name):null;
+        if(mem){
+          const inCur=(mem.semesters||[]).includes(cur);
+          const fillKeys=['dept','phone','email'].filter(k=>f[k]&&!String(mem[k]||'').trim());
+          if(inCur&&!fillKeys.length){res2.already++;res2.preview.push({name,status:'已在本學期名單'});continue;}
+          if(!b.dryRun){
+            if(!inCur)mem.semesters=[...(mem.semesters||[]),cur];
+            fillKeys.forEach(k=>{mem[k]=f[k];});
+          }
+          if(!inCur)res2.joined++;
+          res2.filled+=fillKeys.length;
+          res2.preview.push({name,status:inCur?'補齊空白欄位':'加入本學期（原有社員）'});
+        }else{
+          if(!b.dryRun)db.members.push({id:'m'+Date.now()+'_'+(n++),name,dept:f.dept,sid,phone:f.phone,email:f.email,isOfficer:false,taskCount:0,semesters:[cur]});
+          res2.created++;res2.preview.push({name,status:'新增社員'});
+        }
+      }
+      if(!b.dryRun&&(res2.created||res2.joined||res2.filled))writeDB(db);
+      return json(res,200,{ok:true,...res2,members:b.dryRun?undefined:db.members});
     }
 
     // ── Admin: full edit of one member by id ──
@@ -1499,6 +1580,7 @@ const server=http.createServer(async(req,res)=>{
 
       const rec={
         id:'r'+Date.now(),
+        semester:db.currentSemester,
         name:String(b.name).trim(),dept:String(b.dept).trim(),sid:String(b.sid).trim(),
         phone:String(b.phone).trim(),email:String(b.email).trim(),cat:b.cat,
         taskName:String(b.taskName||'').trim(),start:b.start,end:b.end,
