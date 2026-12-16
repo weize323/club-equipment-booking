@@ -1919,9 +1919,18 @@ const server=http.createServer(async(req,res)=>{
     }
 
     // ── Static fallback ──
+    // 安全：只提供白名單內的檔案（三個頁面 + 教學圖片）。
+    // 以前這裡會把整個專案資料夾都當成網頁提供，包含 data/data.json（社員個資、密碼雜湊），已封閉。
     if(m==='GET'){
-      const fp=path.normalize(path.join(ROOT,p));
-      if(fp.startsWith(ROOT)&&fs.existsSync(fp)&&fs.statSync(fp).isFile())return fs.createReadStream(fp).pipe(res);
+      const MIME={'.html':'text/html; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif'};
+      let fp=null;
+      if(/^\/(index|admin|guide)\.html$/.test(p))fp=path.join(ROOT,p);
+      else if(/^\/guide-img\/[\w.-]+\.(svg|png|jpe?g|webp|gif)$/i.test(p))fp=path.join(ROOT,p);
+      else if(/^\/guide-uploads\/[\w.-]+\.(png|jpe?g|webp|gif)$/i.test(p))fp=path.join(DATA_DIR,p);
+      if(fp&&fs.existsSync(fp)&&fs.statSync(fp).isFile()){
+        res.writeHead(200,{'Content-Type':MIME[path.extname(fp).toLowerCase()]||'application/octet-stream','X-Content-Type-Options':'nosniff'});
+        return fs.createReadStream(fp).pipe(res);
+      }
     }
     json(res,404,{error:'Not found'});
   }catch(e){console.error(e);json(res,500,{error:'伺服器錯誤'});}
