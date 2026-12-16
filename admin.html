@@ -552,6 +552,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
     <div class="tab" onclick="switchTab('placeholder',this)">表單提示文字</div>
     <div class="tab" onclick="switchTab('email',this)">Email 設定</div>
     <div class="tab" onclick="switchTab('data',this)">資料管理</div>
+    <div class="tab" onclick="switchTab('storage',this)">💾 儲存空間</div>
   </div>
   <div id="setting-pw">
     <div class="card" style="max-width:380px">
@@ -565,6 +566,13 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
       <div class="err" id="s-pw-err" style="display:none"></div>
       <button class="btn btn-primary" onclick="changePw()" style="margin-top:10px">更新密碼</button>
       <div id="s-pw-ok" style="color:#059669;font-size:12px;margin-top:6px;display:none">密碼已更新 ✓</div>
+    </div>
+  </div>
+  <div id="setting-storage" style="display:none">
+    <div class="card" style="max-width:720px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="card-title" style="margin:0">網站資料儲存空間</div><button type="button" class="btn btn-sm" onclick="loadStorage()">🔄 重新查詢</button></div>
+      <p class="text-muted" style="font-size:12px;margin:6px 0 10px">網站所有資料（借用紀錄、社員、器材、回饋）都存在主機的儲存空間（Volume）裡。這裡可以隨時查看用了多少、大概還能用多久。</p>
+      <div id="storage-body"><div class="text-muted">讀取中…</div></div>
     </div>
   </div>
   <div id="setting-location" style="display:none">
@@ -1470,13 +1478,43 @@ async function saveFeedbackSettings(){
   try{await api('/api/admin/feedback-settings',{method:'PUT',body:JSON.stringify({value})});await loadFeedback();alert('已儲存，借用頁面重新整理後生效');}catch(e){alert('儲存失敗：'+e.message);}
 }
 async function initFbBadge(){try{const d=await api('/api/admin/feedback');fbItems=d.items||[];updateFbBadge();}catch(e){}}
+// ═══ 儲存空間 ═══
+function fmtBytes(n){if(n==null)return '—';if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';if(n<1073741824)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB';}
+async function loadStorage(){
+  const el=document.getElementById('storage-body');
+  try{
+    const d=await api('/api/admin/storage');
+    const v=d.volume;let html='';
+    if(v&&v.total){
+      const pct=v.used/v.total*100;const col=pct>=85?'#dc2626':pct>=70?'#f59e0b':'#16a34a';
+      const state=pct>=85?'🔴 快滿了，建議到 Northflank 擴充 Volume 容量':pct>=70?'🟠 用量偏高，請留意':'🟢 空間充足';
+      html+=`<div style="font-size:13px;margin-bottom:4px"><strong>儲存空間（Volume）</strong>：已用 ${fmtBytes(v.used)} ／ 共 ${fmtBytes(v.total)}（剩 ${fmtBytes(v.free)}）</div>
+        <div style="height:14px;background:#e5e7eb;border-radius:8px;overflow:hidden"><div style="height:100%;width:${Math.max(1,Math.min(100,pct)).toFixed(1)}%;background:${col}"></div></div>
+        <div style="font-size:12px;margin:4px 0 12px;color:${col};font-weight:600">${pct.toFixed(1)}%　${state}</div>`;
+    }else html+='<div class="text-muted" style="margin-bottom:10px">這個環境查不到 Volume 的總容量，請到 Northflank → Volumes 查看。</div>';
+    const g=d.growth;
+    if(v&&g&&g.bytesPerDay>0){
+      const days=v.free/g.bytesPerDay;
+      html+=`<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;font-size:13px;margin-bottom:12px">📈 近 90 天新增 ${g.recent90} 筆借用紀錄，平均每筆約 ${fmtBytes(g.avgRecordBytes)}。照這個速度，剩餘空間大約還能用 <strong>${days>3650?'10 年以上':days>=365?(days/365).toFixed(1)+' 年':Math.round(days)+' 天'}</strong>。<div class="text-muted" style="font-size:11px;margin-top:3px">這只是粗略估算（不含備份檔成長與其他資料）。</div></div>`;
+    }
+    html+=`<div style="font-weight:600;font-size:13px;margin:6px 0">各類資料佔用</div><table><thead><tr><th>項目</th><th>筆數</th><th>大小</th></tr></thead><tbody>`+
+      d.breakdown.map(b=>`<tr><td>${({records:'借用紀錄',members:'社員',equipment:'器材',feedback:'使用者回饋'})[b.key]||b.key}</td><td>${b.count}</td><td>${fmtBytes(b.bytes)}</td></tr>`).join('')+'</tbody></table>';
+    html+=`<div style="font-weight:600;font-size:13px;margin:12px 0 6px">資料夾內的檔案</div><table><thead><tr><th>檔案</th><th>大小</th></tr></thead><tbody>`+
+      d.files.map(f=>`<tr><td>${escHtml(f.name)}${f.name==='data.json'?' <span class="text-muted">（主要資料）</span>':f.name.endsWith('.bak')?' <span class="text-muted">（自動備份）</span>':''}</td><td>${fmtBytes(f.bytes)}</td></tr>`).join('')+'</tbody></table>';
+    html+='<p class="text-muted" style="font-size:11px;margin-top:10px">備註：Volume 容量是你在 Northflank 設定的大小，可在 Northflank 後台擴充。</p>';
+    el.innerHTML=html;
+    const warn=v&&v.total&&v.used/v.total>=0.8;
+    const sb=document.querySelectorAll('.nav-btn')[6];
+    if(sb)sb.innerHTML=warn?'設定 <span style="color:#ef4444">●</span>':'設定';
+  }catch(e){el.innerHTML='<div style="color:#b91c1c">讀取失敗：'+escHtml(e.message)+'</div>';}
+}
 async function loadAdminState(){
   const d=await api('/api/admin/state');
   records=d.records||[];members=d.members||[];equipment=d.equipment||[];
   emailSettings=d.emailSettings||{};placeholders=d.placeholders||{};
   locations=d.locations||[];catOrder=d.catOrder||[];categories=d.categories||[];eqTypes=d.eqTypes||[];redeemThreshold=d.redeemThreshold||3;uiPrefs=d.uiPrefs||{};semesters=d.semesters||[];currentSemester=d.currentSemester||'';
   renderSemesterSelects();
-  initFbBadge();
+  initFbBadge();loadStorage().catch(()=>{});
   refreshMemberDatalist();
   renderCatDropdowns();renderEqTypeOptions();renderEqTypeTabs();
   initPage();
@@ -3065,7 +3103,8 @@ function renderStats(){
 
 // ═══ SETTINGS ═══
 function switchTab(tab,btn){
-  ['pw','location','placeholder','email','data'].forEach(t=>document.getElementById('setting-'+t).style.display=t===tab?'block':'none');
+  ['pw','location','placeholder','email','data','storage'].forEach(t=>document.getElementById('setting-'+t).style.display=t===tab?'block':'none');
+  if(tab==='storage')loadStorage();
   document.querySelectorAll('#page-settings .tab').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
 }

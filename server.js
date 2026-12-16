@@ -1271,6 +1271,24 @@ const server=http.createServer(async(req,res)=>{
       return json(res,200,{ok:true,member:mem});
     }
 
+    // ── Admin: 儲存空間用量（唯讀，不會改動任何資料）──
+    if(m==='GET'&&p==='/api/admin/storage'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const out={volume:null,files:[],dataBytes:0,breakdown:[],growth:null};
+      try{const st=fs.statfsSync(DATA_DIR);const total=Number(st.blocks)*Number(st.bsize),free=Number(st.bavail)*Number(st.bsize);out.volume={total,free,used:Math.max(0,total-free)};}catch(e){}
+      try{fs.readdirSync(DATA_DIR).forEach(f=>{try{const t=fs.statSync(path.join(DATA_DIR,f));if(t.isFile())out.files.push({name:f,bytes:t.size});}catch(e){}});}catch(e){}
+      out.dataBytes=(out.files.find(f=>f.name==='data.json')||{}).bytes||0;
+      ['records','members','equipment','feedback'].forEach(k=>{try{out.breakdown.push({key:k,count:(db[k]||[]).length,bytes:Buffer.byteLength(JSON.stringify(db[k]||[]))});}catch(e){}});
+      // 成長速度：以近 90 天新增的借用紀錄估算
+      try{
+        const recs=db.records||[];const now=Date.now();
+        const recent=recs.filter(r=>r.createdAt&&now-new Date(r.createdAt).getTime()<90*864e5);
+        const avg=recs.length?out.breakdown.find(b=>b.key==='records').bytes/recs.length:0;
+        out.growth={recent90:recent.length,avgRecordBytes:Math.round(avg),bytesPerDay:Math.round(recent.length/90*avg)};
+      }catch(e){}
+      return json(res,200,out);
+    }
+
     // ── Admin: 意見回饋 ──
     if(m==='GET'&&p==='/api/admin/feedback'){
       if(!isAdmin(req))return json(res,401,{error:'未登入'});
