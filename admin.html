@@ -140,6 +140,46 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 .rec-toolbar .rt-check{font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;color:#4b5563}
 .rec-toolbar .rt-check input{width:auto}
 .mem-actions{display:flex;gap:5px;align-items:center;flex-wrap:nowrap;white-space:nowrap}
+/* 器材教學頁 */
+.gd-link{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.gd-link input{flex:1;min-width:200px;padding:5px 9px;font-size:12px;background:#f9fafb}
+.gd-help{font-size:12px;color:#6b7280;margin:-4px 2px 10px}.gd-help summary{cursor:pointer;width:max-content}.gd-help div{background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:8px 12px;margin-top:6px;line-height:1.7}
+.gl-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.gl-chip{padding:4px 12px;border-radius:16px;border:1px solid #d1d5db;background:#fff;font-size:12px;cursor:pointer;font-family:inherit;color:#374151}
+.gl-chip.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.gl-chip i{font-style:normal;opacity:.7;margin-left:3px}
+.gl-seg{display:inline-flex;border:1px solid #d1d5db;border-radius:8px;overflow:hidden;background:#fff}
+.gl-seg button{border:none;background:none;padding:5px 11px;font-size:12px;cursor:pointer;font-family:inherit;color:#4b5563}
+.gl-seg button.on{background:#eff6ff;color:#1d4ed8;font-weight:700}
+#guide-list.gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;align-items:start}
+.gcard{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;margin-bottom:8px;transition:box-shadow .15s,border-color .15s;border-left:4px solid var(--gc,#94a3b8)}
+.gl-grid .gcard{margin-bottom:0}.gl-grid .gcard.open{grid-column:1/-1}
+.gcard:hover{box-shadow:0 2px 10px rgba(0,0,0,.06)}.gcard.dragover{border-color:#1d4ed8;box-shadow:0 0 0 2px #bfdbfe}.gcard.draft{background:#fcfcfd}
+.gc-row{display:flex;gap:10px;align-items:center}
+.g-handle{cursor:grab;color:#cbd5e1;font-size:15px;user-select:none}.g-handle:hover{color:#64748b}
+.g-ico{flex:0 0 38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700}
+.g-main{flex:1;min-width:0;cursor:pointer}
+.g-t{font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.g-s{font-size:12px;color:#6b7280;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gl-grid .g-s{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.g-m{font-size:11px;color:#9ca3af;margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.g-act{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.g-switch{position:relative;display:inline-block;width:34px;height:20px;margin:0;cursor:pointer}
+.g-switch input{display:none}.g-switch span{position:absolute;inset:0;background:#d1d5db;border-radius:20px;transition:.15s}
+.g-switch span:before{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;background:#fff;border-radius:50%;transition:.15s}
+.g-switch input:checked+span{background:#16a34a}.g-switch input:checked+span:before{transform:translateX(14px)}
+.g-st{font-size:11px;width:38px;color:#6b7280}
+.gc-body{margin-top:10px;padding-top:10px;border-top:1px solid #eef2f7}
+@media(max-width:640px){.gc-row{flex-wrap:wrap}.g-act{width:100%;justify-content:flex-end}}
+.gl-grid .gc-row{flex-wrap:wrap}.gl-grid .g-main{flex:1 1 calc(100% - 100px)}.gl-grid .g-act{width:100%;justify-content:flex-end;border-top:1px solid #f1f5f9;padding-top:8px;margin-top:2px}.gl-grid .g-handle{display:none}
+/* 教學編輯視窗 */
+.ge-sec{border:1px solid #e5e7eb;border-radius:10px;margin-top:8px;background:#fcfcfd}
+.ge-head{display:flex;gap:6px;align-items:center;padding:7px 8px}
+.ge-n{flex:0 0 22px;height:22px;border-radius:50%;background:#e0e7ff;color:#3730a3;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.ge-head input{flex:1;font-weight:600;background:#fff}
+.ge-tools{display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding:0 8px 6px}
+.ge-tools button{border:1px solid #e5e7eb;background:#fff;border-radius:6px;padding:2px 8px;font-size:12px;cursor:pointer;font-family:inherit;color:#374151}.ge-tools button:hover{background:#f3f4f6}
+.ge-sec textarea{margin:0 8px 8px;width:calc(100% - 16px);font-family:inherit;line-height:1.6}
+.ge-sec.col .ge-tools,.ge-sec.col textarea{display:none}
 #mem-menu{position:fixed;z-index:9999;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:4px;min-width:170px;display:flex;flex-direction:column}
 #mem-menu button{border:none;background:none;text-align:left;padding:8px 10px;font-size:13px;border-radius:6px;cursor:pointer;font-family:inherit;color:#374151}
 #mem-menu button:hover{background:#f3f4f6}
@@ -538,17 +578,13 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 </div>
 
 <div class="page" id="page-guide">
-  <div class="section-header"><h2>器材教學</h2><button class="btn btn-primary" onclick="openGuideEditor('')">＋ 新增文章</button></div>
-  <div class="card" style="margin-bottom:10px;background:#f0f9ff;border-color:#bae6fd">
-    <div style="font-size:13px">這裡編輯相機、攝影機、導播機、燈光、線材等器材的<strong>基本介紹、使用方法、維護保養</strong>。「已發佈」的文章會出現在公開頁面，社員用連結就能看（不需登入）。<br>
-    <span class="text-muted">系統已先放好幾篇<strong>草稿範本</strong>（通用內容），請依社內實際機型修改後再按「發佈」。</span></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">
-      <input type="text" id="guide-link" readonly style="flex:1;min-width:220px;padding:6px 9px;font-size:12px;background:#fff">
-      <button type="button" class="btn btn-sm" onclick="copyGuideLink()">📋 複製連結</button>
-      <button type="button" class="btn btn-sm" onclick="window.open('/guide','_blank')">🌐 開啟公開頁面</button>
-      <button type="button" class="btn btn-sm" onclick="var e=document.getElementById('guide-settings');e.style.display=e.style.display==='none'?'block':'none'">⚙️ 頁面設定</button>
-    </div>
-    <div id="guide-settings" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #bae6fd">
+  <div class="section-header"><div><h2>器材教學</h2><div class="text-muted" id="gl-count" style="font-size:12px;margin-top:2px"></div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" onclick="toggleGuideSettings()">⚙️ 頁面設定</button><button class="btn btn-primary" onclick="openGuideEditor('')">＋ 新增文章</button></div></div>
+  <div class="gd-link"><span>🌐 公開頁面</span><input type="text" id="guide-link" readonly>
+    <button type="button" class="btn btn-sm" onclick="copyGuideLink()">📋 複製連結</button><button type="button" class="btn btn-sm" onclick="window.open('/guide','_blank')">開啟 ↗</button></div>
+  <details class="gd-help"><summary>ℹ️ 這裡可以做什麼</summary><div>編輯相機、攝影機、導播機、燈光、線材等器材的<strong>基本介紹、使用方法、維護保養</strong>。打開右側開關「已發佈」的文章，會出現在公開頁面，社員用連結就能看（不需登入）。<br>系統先放了幾篇<strong>草稿範本</strong>（通用內容），請依社內實際機型修改後再發佈。拖曳 ☰ 可調整順序。</div></details>
+  <div class="card" id="guide-settings" style="display:none;margin-bottom:10px">
+    <div class="card-title" style="margin-bottom:6px">頁面設定</div>
       <label style="display:flex;align-items:center;gap:6px;font-weight:400"><input type="checkbox" id="gs-enabled" style="width:auto"> 開放公開頁面（取消勾選後，連結會顯示「未開放」）</label>
       <div class="inline-form" style="margin-top:8px"><div style="flex:1"><label>頁面標題</label><input type="text" id="gs-title" maxlength="30"></div></div>
       <label style="margin-top:8px">頁面說明</label><textarea id="gs-intro" rows="2" maxlength="300"></textarea>
@@ -566,18 +602,20 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
           <label style="display:flex;align-items:center;gap:5px;font-weight:400"><input type="checkbox" id="gd-expand" style="width:auto"> 全部文章預設展開</label>
         </div></details>
       <button type="button" class="btn btn-primary" style="margin-top:8px" onclick="saveGuideSettings()">儲存頁面設定</button>
-    </div>
   </div>
-  <div class="rec-toolbar"><div class="rt-row"><div class="rt-group">
-    <div class="rt-search" style="min-width:180px"><span>🔍</span><input type="text" id="gl-q" placeholder="搜尋文章" oninput="renderGuideList()"></div>
-    <select id="gl-cat" onchange="renderGuideList()"></select>
-    <select id="gl-st" onchange="renderGuideList()"><option value="all">全部狀態</option><option value="pub">已發佈</option><option value="draft">草稿</option></select>
-  </div><span style="display:flex;gap:6px;align-items:center"><span class="text-muted" id="gl-count" style="font-size:12px"></span><button type="button" class="btn btn-sm" onclick="toggleAllGuide(true)">全部展開</button><button type="button" class="btn btn-sm" onclick="toggleAllGuide(false)">全部收合</button></span></div></div>
+  <div class="rec-toolbar">
+    <div class="rt-row"><div class="rt-group" style="flex:1">
+      <div class="rt-search" style="min-width:180px"><span>🔍</span><input type="text" id="gl-q" placeholder="搜尋文章標題或內容" oninput="renderGuideList()"></div>
+      <div class="gl-seg" id="gl-seg"></div></div>
+      <div class="rt-group"><div class="gl-seg" id="gl-view"><button type="button" data-v="list" onclick="setGuideView('list')">☰ 清單</button><button type="button" data-v="grid" onclick="setGuideView('grid')">▦ 卡片</button></div>
+        <button type="button" class="btn btn-sm" onclick="openGuideBulkMenu(event)">⚙️ 批次 ▾</button></div></div>
+    <div class="rt-row rt-row2"><div class="gl-chips" id="gl-chips"></div></div>
+  </div>
   <div id="guide-list"></div>
 </div>
 
 <div class="modal-bg" id="modal-guide">
-  <div class="modal" style="width:720px;max-height:92vh;overflow:auto">
+  <div class="modal" style="width:760px;max-width:96vw;max-height:92vh;overflow:auto">
     <h3 id="ge-heading">編輯文章</h3>
     <input type="hidden" id="ge-id">
     <div class="inline-form"><div style="flex:2"><label>標題 *</label><input type="text" id="ge-title" maxlength="80" placeholder="例：Sony A7 系列相機基本使用"></div>
@@ -1670,9 +1708,8 @@ async function loadGuide(){
   const gd=guideData.display||{};
   document.getElementById('gd-layout').value=gd.layout==='grid'?'grid':'list';document.getElementById('gd-font').value=gd.fontSize||'m';document.getElementById('gd-accent').value=gd.accent||'blue';
   document.getElementById('gd-summary').checked=gd.showSummary!==false;document.getElementById('gd-tag').checked=gd.showTag!==false;document.getElementById('gd-toc').checked=!!gd.showToc;document.getElementById('gd-expand').checked=!!gd.expandAll;
-  const cs=document.getElementById('gl-cat'),cur=cs.value;
   const cats=[...new Set([...guideData.categories,...guideData.articles.map(x=>x.category).filter(Boolean)])];
-  cs.innerHTML='<option value="all">全部分類</option>'+cats.map(c=>`<option>${escHtml(c)}</option>`).join('');cs.value=cats.includes(cur)?cur:'all';
+  if(glCat!=='all'&&!cats.includes(glCat))glCat='all';
   renderGuideList();
 }
 function copyGuideLink(){const i=document.getElementById('guide-link');i.select();try{navigator.clipboard.writeText(i.value);}catch(e){document.execCommand('copy');}alert('已複製連結，可以貼到群組給社員');}
@@ -1680,33 +1717,119 @@ function sortedGuide(){return guideData.articles.slice().sort((a,b)=>(a.order||0
 const guideOpen=new Set();
 function toggleGuideOpen(id){if(guideOpen.has(id))guideOpen.delete(id);else guideOpen.add(id);renderGuideList();}
 function toggleAllGuide(open){sortedGuide().forEach(x=>open?guideOpen.add(x.id):guideOpen.delete(x.id));renderGuideList();}
+let glCat='all',glSt='all',gDragId=null;
+const G_COLORS=[['#dbeafe','#1d4ed8'],['#dcfce7','#15803d'],['#fef3c7','#b45309'],['#fce7f3','#be185d'],['#ede9fe','#6d28d9'],['#ffedd5','#c2410c'],['#cffafe','#0e7490'],['#e2e8f0','#334155']];
+function gColor(cat){let h=0;for(const ch of String(cat||''))h=(h*31+ch.charCodeAt(0))>>>0;return cat?G_COLORS[h%G_COLORS.length]:G_COLORS[7];}
+function toggleGuideSettings(){const e=document.getElementById('guide-settings');e.style.display=e.style.display==='none'?'block':'none';}
+function setGuideStatus(v){glSt=v;renderGuideList();}
+function setGuideCat(c){glCat=c;renderGuideList();}
+async function setGuideView(v){uiPrefs.guideView=v;renderGuideList();try{await apiPut('uiPrefs',uiPrefs);}catch(e){}}
+function floatMenu(btn,items){
+  const had=document.getElementById('mem-menu');closeMemberMenu();
+  if(had&&had._for===btn)return;
+  const d=document.createElement('div');d.id='mem-menu';d._for=btn;d.onclick=e=>e.stopPropagation();
+  items.forEach(it=>{if(!it)return;const b=document.createElement('button');b.type='button';b.textContent=it.label;if(it.danger)b.className='danger';b.onclick=e=>{e.stopPropagation();closeMemberMenu();it.fn();};d.appendChild(b);});
+  document.body.appendChild(d);
+  const r=btn.getBoundingClientRect();
+  d.style.left=Math.max(8,Math.min(window.innerWidth-d.offsetWidth-8,r.right-d.offsetWidth))+'px';d.style.top=(r.bottom+4)+'px';
+}
+function openGuideMenu(ev,id){
+  ev.stopPropagation();const x=guideData.articles.find(a=>a.id===id);if(!x)return;
+  floatMenu(ev.currentTarget,[
+    {label:guideOpen.has(id)?'▴ 收合預覽':'▾ 展開預覽',fn:()=>toggleGuideOpen(id)},
+    {label:'↑ 上移',fn:()=>moveGuide(id,-1)},{label:'↓ 下移',fn:()=>moveGuide(id,1)},
+    {label:x.pinned?'☆ 取消重點':'⭐ 設為重點（公開頁置頂）',fn:()=>toggleGuidePin(id)},
+    {label:'📄 複製成新草稿',fn:()=>dupGuide(id)},
+    {label:'🗑 刪除',danger:true,fn:()=>delGuide(id)}]);
+}
+function guideFiltered(){
+  const q=(document.getElementById('gl-q').value||'').toLowerCase();
+  return sortedGuide().filter(x=>(glCat==='all'||x.category===glCat)&&(glSt==='all'||(glSt==='pub')===!!x.published)&&(!q||(x.title+x.summary+(x.sections||[]).map(s=>s.heading+s.body).join('')).toLowerCase().includes(q)));
+}
+function openGuideBulkMenu(ev){
+  ev.stopPropagation();const n=guideFiltered().length;
+  floatMenu(ev.currentTarget,[
+    {label:'▾ 全部展開',fn:()=>toggleAllGuide(true)},{label:'▴ 全部收合',fn:()=>toggleAllGuide(false)},
+    {label:`✅ 發佈目前列出的 ${n} 篇`,fn:()=>bulkGuidePub(true)},{label:`📝 目前列出的 ${n} 篇改為草稿`,fn:()=>bulkGuidePub(false)}]);
+}
+async function bulkGuidePub(pub){
+  const list=guideFiltered().filter(x=>!!x.published!==pub);
+  if(!list.length){alert('目前列出的文章都已是這個狀態');return;}
+  if(!confirm(`確定要把目前列出的 ${list.length} 篇${pub?'「發佈」（社員會看得到）':'改為「草稿」（公開頁會看不到）'}？`))return;
+  try{for(const x of list)await api('/api/admin/guide/article',{method:'POST',body:JSON.stringify({...x,published:pub})});}catch(e){alert('操作失敗：'+e.message);}
+  await loadGuide();
+}
+async function toggleGuidePin(id){
+  const x=guideData.articles.find(a=>a.id===id);if(!x)return;
+  try{await api('/api/admin/guide/article',{method:'POST',body:JSON.stringify({...x,pinned:!x.pinned})});await loadGuide();}catch(e){alert('操作失敗：'+e.message);}
+}
+async function dupGuide(id){
+  const x=guideData.articles.find(a=>a.id===id);if(!x)return;
+  try{await api('/api/admin/guide/article',{method:'POST',body:JSON.stringify({...x,id:undefined,title:x.title+'（副本）',published:false,pinned:false})});await loadGuide();}catch(e){alert('複製失敗：'+e.message);}
+}
+function gDragStart(e,id){gDragId=id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',id);}catch(_){}}
+function gDragOver(e,id){if(!gDragId||gDragId===id)return;e.preventDefault();e.currentTarget.classList.add('dragover');}
+function gDragLeave(e){e.currentTarget.classList.remove('dragover');}
+async function gDrop(e,id){
+  e.preventDefault();e.currentTarget.classList.remove('dragover');
+  const from=gDragId;gDragId=null;if(!from||from===id)return;
+  const ids=sortedGuide().map(x=>x.id);ids.splice(ids.indexOf(from),1);ids.splice(ids.indexOf(id),0,from);
+  try{await api('/api/admin/guide/order',{method:'POST',body:JSON.stringify({ids})});ids.forEach((v,k)=>{const a=guideData.articles.find(y=>y.id===v);if(a)a.order=k+1;});renderGuideList();}catch(err){alert('排序失敗：'+err.message);}
+}
 function renderGuideList(){
-  const q=(document.getElementById('gl-q').value||'').toLowerCase(),c=document.getElementById('gl-cat').value,st=document.getElementById('gl-st').value;
-  const all=sortedGuide();
-  const list=all.filter(x=>(c==='all'||x.category===c)&&(st==='all'||(st==='pub')===!!x.published)&&(!q||(x.title+x.summary+(x.sections||[]).map(s=>s.heading+s.body).join('')).toLowerCase().includes(q)));
-  document.getElementById('gl-count').textContent=`共 ${all.length} 篇，已發佈 ${all.filter(x=>x.published).length} 篇`;
-  document.getElementById('guide-list').innerHTML=list.length?list.map(x=>`<div class="card" style="margin-bottom:8px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-    <div style="flex:1;min-width:200px;cursor:pointer" onclick="toggleGuideOpen('${x.id}')" title="點一下展開／收合"><div style="font-weight:600"><span style="display:inline-block;width:16px;color:#6b7280">${guideOpen.has(x.id)?'▾':'▸'}</span>${x.icon?escHtml(x.icon)+' ':''}${escHtml(x.title)}${x.pinned?' <span class="badge" style="background:#fef3c7;color:#92400e">⭐ 重點</span>':''}</div>
-      <div style="font-size:12px;margin-top:3px"><span class="badge" style="background:#e0e7ff;color:#3730a3">${escHtml(x.category||'未分類')}</span>
-      <span class="badge" style="background:${x.published?'#dcfce7':'#f3f4f6'};color:${x.published?'#166534':'#6b7280'}">${x.published?'已發佈':'草稿'}</span>
-      <span class="text-muted">${(x.sections||[]).length} 個段落${(x.sections||[]).some(s=>s.hidden)?`（${(x.sections||[]).filter(s=>s.hidden).length} 段隱藏）`:''}${x.updatedAt?'・更新於 '+fmtCreated(x.updatedAt):'・範本尚未修改'}</span></div></div>
-    <div style="display:flex;gap:5px;flex-wrap:wrap">
-      <button class="btn btn-sm" onclick="toggleGuideOpen('${x.id}')">${guideOpen.has(x.id)?'收合':'展開'}</button>
-      <button class="btn btn-sm" title="上移" onclick="moveGuide('${x.id}',-1)">↑</button><button class="btn btn-sm" title="下移" onclick="moveGuide('${x.id}',1)">↓</button>
-      <button class="btn btn-sm" onclick="openGuideEditor('${x.id}')">編輯</button>
-      <button class="btn btn-sm ${x.published?'':'btn-primary'}" onclick="toggleGuidePub('${x.id}')">${x.published?'取消發佈':'發佈'}</button>
-      <button class="btn btn-sm btn-danger" onclick="delGuide('${x.id}')">刪除</button></div></div>
-    ${guideOpen.has(x.id)?`<div style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb">${x.summary?`<div class="text-muted" style="font-size:12px;margin-bottom:6px">${escHtml(x.summary)}</div>`:''}${(x.sections||[]).map(s=>`<div>${s.heading?`<h4 style="margin:12px 0 2px;color:#1e3a8a;border-left:4px solid #1d4ed8;padding-left:8px">${escHtml(s.heading)}</h4>`:''}<div class="g-body">${renderGuideMd(s.body)}</div></div>`).join('')||'<div class="text-muted">（這篇還沒有內容）</div>'}<div style="margin-top:10px"><button class="btn btn-sm btn-primary" onclick="openGuideEditor('${x.id}')">✏️ 編輯這篇</button></div></div>`:''}</div>`).join(''):'<div style="text-align:center;padding:36px;color:#9ca3af">沒有符合的文章</div>';
+  const all=sortedGuide();const st=glSt;
+  const cats=[...new Set([...(guideData.categories||[]),...all.map(x=>x.category).filter(Boolean)])];
+  const pubN=all.filter(x=>x.published).length;
+  document.getElementById('gl-count').textContent=`共 ${all.length} 篇・已發佈 ${pubN} 篇・草稿 ${all.length-pubN} 篇`;
+  document.getElementById('gl-seg').innerHTML=[['all','全部',all.length],['pub','已發佈',pubN],['draft','草稿',all.length-pubN]].map(([k,l,n])=>`<button type="button" class="${st===k?'on':''}" onclick="setGuideStatus('${k}')">${l} ${n}</button>`).join('');
+  document.getElementById('gl-chips').innerHTML=['all',...cats].map(c=>{const n=c==='all'?all.length:all.filter(x=>x.category===c).length;return n||c==='all'?`<button type="button" class="gl-chip ${glCat===c?'on':''}" data-c="${escHtml(c)}" onclick="setGuideCat(this.dataset.c)">${c==='all'?'全部分類':escHtml(c)}<i>${n}</i></button>`:'';}).join('');
+  const view=uiPrefs.guideView==='grid'?'grid':'list';
+  document.querySelectorAll('#gl-view button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  const box=document.getElementById('guide-list');box.className=view==='grid'?'gl-grid':'';
+  const list=guideFiltered();
+  box.innerHTML=list.length?list.map(x=>{
+    const col=gColor(x.category),open=guideOpen.has(x.id),hid=(x.sections||[]).filter(s=>s.hidden).length;
+    return `<div class="gcard ${open?'open':''} ${x.published?'':'draft'}" style="--gc:${col[1]}" draggable="true" ondragstart="gDragStart(event,'${x.id}')" ondragover="gDragOver(event,'${x.id}')" ondragleave="gDragLeave(event)" ondrop="gDrop(event,'${x.id}')">
+    <div class="gc-row">
+      <span class="g-handle" title="拖曳調整順序">☰</span>
+      <div class="g-ico" style="background:${col[0]};color:${col[1]}">${x.icon?escHtml(x.icon):escHtml((x.category||'文').slice(0,1))}</div>
+      <div class="g-main" onclick="toggleGuideOpen('${x.id}')" title="點一下展開／收合">
+        <div class="g-t">${escHtml(x.title)}${x.pinned?'<span class="badge" style="background:#fef3c7;color:#92400e">⭐ 重點</span>':''}</div>
+        ${x.summary?`<div class="g-s">${escHtml(x.summary)}</div>`:''}
+        <div class="g-m"><span class="badge" style="background:${col[0]};color:${col[1]}">${escHtml(x.category||'未分類')}</span><span>${(x.sections||[]).length} 段${hid?`（${hid} 段隱藏）`:''}</span><span>${x.updatedAt?'更新於 '+fmtCreated(x.updatedAt):'範本尚未修改'}</span></div>
+      </div>
+      <div class="g-act">
+        <label class="g-switch" title="${x.published?'已發佈：點一下改為草稿':'草稿：點一下發佈'}"><input type="checkbox" ${x.published?'checked':''} onchange="toggleGuidePub('${x.id}')"><span></span></label><span class="g-st">${x.published?'已發佈':'草稿'}</span>
+        <button class="btn btn-sm" onclick="openGuideEditor('${x.id}')">編輯</button>
+        <button class="btn btn-sm" onclick="openGuideMenu(event,'${x.id}')" title="更多">⋯</button>
+      </div></div>
+    ${open?`<div class="gc-body">${(x.sections||[]).map(s=>`<div style="${s.hidden?'opacity:.5':''}">${s.heading?`<h4 style="margin:12px 0 2px;color:#1e3a8a;border-left:4px solid #1d4ed8;padding-left:8px">${escHtml(s.heading)}${s.hidden?' <span class="badge" style="background:#f3f4f6;color:#6b7280">已隱藏</span>':''}</h4>`:''}<div class="g-body">${renderGuideMd(s.body)}</div></div>`).join('')}<div style="margin-top:10px"><button class="btn btn-sm btn-primary" onclick="openGuideEditor('${x.id}')">編輯這篇</button></div></div>`:''}
+    </div>`;}).join(''):'<div class="card text-muted" style="text-align:center;padding:30px">沒有符合的文章</div>';
 }
 async function saveGuideSettings(){
   try{await api('/api/admin/guide/settings',{method:'POST',body:JSON.stringify({enabled:document.getElementById('gs-enabled').checked,title:document.getElementById('gs-title').value,intro:document.getElementById('gs-intro').value,categories:document.getElementById('gs-cats').value.split('\n'),display:{layout:document.getElementById('gd-layout').value,fontSize:document.getElementById('gd-font').value,accent:document.getElementById('gd-accent').value,showSummary:document.getElementById('gd-summary').checked,showTag:document.getElementById('gd-tag').checked,showToc:document.getElementById('gd-toc').checked,expandAll:document.getElementById('gd-expand').checked}})});await loadGuide();alert('已儲存');}catch(e){alert('儲存失敗：'+e.message);}
 }
 function geRenderSecs(){
-  document.getElementById('ge-secs').innerHTML=geSecs.map((s,i)=>`<div style="border:1px solid #e5e7eb;border-radius:8px;padding:8px;margin-top:8px">
-    <div style="display:flex;gap:6px;align-items:center"><input type="text" value="${escHtml(s.heading)}" placeholder="段落標題" oninput="geSecs[${i}].heading=this.value" style="flex:1;font-weight:600">
-      <button type="button" class="btn btn-sm" onclick="geMove(${i},-1)">↑</button><button type="button" class="btn btn-sm" onclick="geMove(${i},1)">↓</button><button type="button" class="btn btn-sm btn-danger" onclick="geDel(${i})">✕</button></div>
-    <div style="margin-top:6px"><button type="button" class="btn btn-sm" onclick="geUploadImg(${i})">🖼 插入圖片</button> <label style="font-size:12px;font-weight:400;margin-left:8px;white-space:nowrap" title="隱藏後公開頁不會顯示，但內容保留"><input type="checkbox" style="width:auto" ${s.hidden?'checked':''} onchange="geSecs[${i}].hidden=this.checked"> 隱藏此段</label> <span class="text-muted" style="font-size:11px">選擇照片後會自動縮小並插到內容最後</span></div>
-    <textarea rows="7" oninput="geSecs[${i}].body=this.value" placeholder="內容…（可用 - 清單、1. 步驟、**粗體**、> 提醒）" style="margin-top:6px;font-family:inherit">${escHtml(s.body)}</textarea></div>`).join('')||'<div class="text-muted" style="padding:10px;font-size:12px">還沒有段落，請按上方按鈕新增</div>';
+  document.getElementById('ge-secs').innerHTML=geSecs.map((s,i)=>`<div class="ge-sec ${s._c?'col':''}">
+    <div class="ge-head"><span class="ge-n">${i+1}</span><input type="text" value="${escHtml(s.heading)}" placeholder="段落標題" oninput="geSecs[${i}].heading=this.value">
+      <button type="button" class="btn btn-sm" title="${s._c?'展開':'收合'}" onclick="geSecs[${i}]._c=!geSecs[${i}]._c;geRenderSecs()">${s._c?'▸':'▾'}</button>
+      <button type="button" class="btn btn-sm" title="上移" onclick="geMove(${i},-1)">↑</button><button type="button" class="btn btn-sm" title="下移" onclick="geMove(${i},1)">↓</button><button type="button" class="btn btn-sm btn-danger" title="刪除此段" onclick="geDel(${i})">✕</button></div>
+    <div class="ge-tools"><button type="button" title="小標題" onclick="geFmt(${i},'h')">H 小標題</button><button type="button" title="粗體" onclick="geFmt(${i},'b')"><b>B</b></button><button type="button" onclick="geFmt(${i},'ul')">• 清單</button><button type="button" onclick="geFmt(${i},'ol')">1. 步驟</button><button type="button" onclick="geFmt(${i},'note')">💡 提醒</button><button type="button" onclick="geUploadImg(${i})">🖼 圖片</button>
+      <label style="font-size:12px;font-weight:400;margin:0 0 0 auto;white-space:nowrap;display:flex;align-items:center;gap:4px" title="隱藏後公開頁不會顯示，但內容保留"><input type="checkbox" style="width:auto" ${s.hidden?'checked':''} onchange="geSecs[${i}].hidden=this.checked"> 隱藏此段</label></div>
+    <textarea id="ge-ta-${i}" rows="${Math.max(5,Math.min(16,String(s.body||'').split('\n').length+1))}" oninput="geSecs[${i}].body=this.value" placeholder="內容…（用上方按鈕，或直接輸入 - 清單、1. 步驟、**粗體**、> 提醒）">${escHtml(s.body)}</textarea></div>`).join('')||'<div class="text-muted" style="padding:10px;font-size:12px">還沒有段落，請按上方按鈕新增</div>';
+}
+// 在游標處套用格式（不重畫畫面，不會跳掉）
+function geFmt(i,k){
+  const ta=document.getElementById('ge-ta-'+i);if(!ta)return;
+  let v=ta.value,s=ta.selectionStart,e=ta.selectionEnd;
+  if(k==='b'){const t=v.slice(s,e)||'粗體文字';v=v.slice(0,s)+'**'+t+'**'+v.slice(e);ta.value=v;ta.selectionStart=s+2;ta.selectionEnd=s+2+t.length;}
+  else{
+    const ls=v.lastIndexOf('\n',s-1)+1;let le=v.indexOf('\n',e);if(le<0)le=v.length;
+    const lines=v.slice(ls,le).split('\n');let n=0;
+    const out=lines.map(l=>{const c=l.replace(/^(#{1,3}\s+|[-*]\s+|\d+[.)]\s+|>\s?)/,'');if(!c.trim()&&lines.length>1)return l;n++;return (k==='h'?'## ':k==='ul'?'- ':k==='note'?'> ':n+'. ')+c;});
+    v=v.slice(0,ls)+out.join('\n')+v.slice(le);ta.value=v;ta.selectionStart=ls;ta.selectionEnd=ls+out.join('\n').length;
+  }
+  geSecs[i].body=ta.value;ta.focus();
 }
 function geUploadImg(i){
   const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
