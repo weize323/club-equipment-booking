@@ -139,6 +139,12 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 .rec-toolbar .rt-sem{border-color:#93c5fd;background:#eff6ff;color:#1e40af;font-weight:600}
 .rec-toolbar .rt-check{font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;color:#4b5563}
 .rec-toolbar .rt-check input{width:auto}
+.mem-actions{display:flex;gap:5px;align-items:center;flex-wrap:nowrap;white-space:nowrap}
+#mem-menu{position:fixed;z-index:9999;background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:4px;min-width:170px;display:flex;flex-direction:column}
+#mem-menu button{border:none;background:none;text-align:left;padding:8px 10px;font-size:13px;border-radius:6px;cursor:pointer;font-family:inherit;color:#374151}
+#mem-menu button:hover{background:#f3f4f6}
+#mem-menu button.danger{color:#dc2626}
+#mem-menu button.danger:hover{background:#fef2f2}
 </style>
 </head>
 <body>
@@ -420,17 +426,28 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
 <!-- PAGE: 社員管理 -->
 <div class="page" id="page-members">
   <div class="section-header"><h2>社員管理</h2><button class="btn btn-primary" onclick="openAddMember()">新增社員</button></div>
-  <div class="card" style="margin-bottom:10px">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-      <p class="text-muted" style="margin:0">☰ 拖曳社員列可自由調整順序，不限制身分或類型。</p>
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm" onclick="backfillRedeem()">🔄 補算舊的練習借用</button>
-      <button type="button" class="btn btn-sm" onclick="auditRedeem()">🔍 核對已兌換</button>
-      <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap" title="取消勾選：幹部的練習借用不會算進已兌換"><input type="checkbox" id="redeem-count-officers" onchange="setRedeemCountOfficers(this.checked)" style="width:auto"> 幹部的練習借用也計入已兌換</label>
-      <select id="mem-semester" onchange="setSemView('memSemester',this.value)" title="學期" style="width:auto;padding:6px 9px;border:1px solid #d1d5db;border-radius:7px;font-size:12px;outline:none;font-family:inherit"></select>
-      <button type="button" class="btn btn-sm" onclick="openImportModal()">📥 匯入社員（Excel）</button>
-      <button type="button" class="btn btn-sm" onclick="openSemesterModal()">🗓 學期管理</button>
-      <button type="button" class="btn btn-sm" onclick="openLeaveHistory()">📋 加入／退出紀錄</button>
-      <button type="button" class="btn btn-sm" onclick="toggleMemberColPanel()">⚙️ 顯示欄位</button></div>
+  <div class="rec-toolbar">
+    <div class="rt-row">
+      <div class="rt-group" style="flex:1">
+        <div class="rt-search"><span>🔍</span><input type="text" id="mem-search" placeholder="搜尋姓名／學號／系級" oninput="renderMembers()"></div>
+        <select id="mem-semester" class="rt-sem" onchange="setSemView('memSemester',this.value)" title="學期"></select>
+        <select id="mem-role" onchange="renderMembers()" title="身分"><option value="all">全部身分</option><option value="officer">幹部</option><option value="normal">一般</option></select>
+      </div>
+      <div class="rt-group rt-actions">
+        <button type="button" class="btn btn-sm btn-primary" onclick="openImportModal()">📥 匯入社員（Excel）</button>
+        <button type="button" class="btn btn-sm" onclick="openLeaveHistory()">📋 加入／退出紀錄</button>
+        <button type="button" class="btn btn-sm" onclick="openSemesterModal()">🗓 學期管理</button>
+        <button type="button" class="btn btn-sm" onclick="toggleMemberColPanel()">⚙️ 顯示欄位</button>
+      </div>
+    </div>
+    <div class="rt-row rt-row2">
+      <div class="rt-group">
+        <span class="text-muted" style="font-size:12px">兌換工具：</span>
+        <button type="button" class="btn btn-sm" onclick="backfillRedeem()">🔄 補算舊的練習借用</button>
+        <button type="button" class="btn btn-sm" onclick="auditRedeem()">🔍 核對已兌換</button>
+        <label class="rt-check" title="取消勾選：幹部的練習借用不會算進已兌換"><input type="checkbox" id="redeem-count-officers" onchange="setRedeemCountOfficers(this.checked)"> 幹部的練習借用也計入已兌換</label>
+      </div>
+      <span class="text-muted" style="font-size:12px">☰ 拖曳社員列可調整順序</span>
     </div>
     <div id="member-col-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid #f0f0f0"></div>
   </div>
@@ -2398,7 +2415,10 @@ function renderMembers(){
   document.getElementById('members-head').innerHTML='<tr><th style="width:28px"></th>'+
     MEMBER_COLS.filter(([id])=>!memberColHidden(id)).map(([id])=>`<th>${labels[id]}</th>`).join('')+'<th>操作</th></tr>';
   const memView=uiPrefs.memSemester||'current';
-  const viewMembers=members.filter(m=>memInView(m,memView));
+  const mq=(document.getElementById('mem-search')?.value||'').trim().toLowerCase();
+  const mrole=document.getElementById('mem-role')?.value||'all';
+  const viewMembers=members.filter(m=>memInView(m,memView)&&(mrole==='all'||(mrole==='officer')===!!m.isOfficer)&&
+    (!mq||[m.name,m.sid,m.dept].some(x=>String(x||'').toLowerCase().includes(mq))));
   document.getElementById('members-empty').style.display=viewMembers.length?'none':'block';
   if(!viewMembers.length){tbody.innerHTML='';return;}
   tbody.innerHTML=viewMembers.map(m=>{
@@ -2411,7 +2431,7 @@ function renderMembers(){
       ?`<button class="btn btn-sm btn-warn" onclick="setOfficer('${m.id}',false)">取消幹部</button>`
       :`<button class="btn btn-sm btn-purple" onclick="setOfficer('${m.id}',true)">設為幹部</button>`;
     const cells={
-      name:`<td><strong>${escHtml(m.name)}</strong></td>`,
+      name:`<td style="white-space:nowrap"><strong>${escHtml(m.name)}</strong>${(m.semesters||[]).includes(currentSemester)?'':' <span class="badge-normal" title="不在本學期名單">已退出</span>'}</td>`,
       dept:`<td>${escHtml(m.dept||'—')}</td>`,
       sid:`<td>${escHtml(m.sid||'—')}</td>`,
       role:`<td>${officerBadge}</td>`,
@@ -2428,21 +2448,44 @@ function renderMembers(){
       <td><span class="drag-handle">☰</span></td>
       ${MEMBER_COLS.filter(([id])=>!memberColHidden(id)).map(([id])=>cells[id]).join('')}
       <td>
-        <div style="display:flex;gap:5px;flex-wrap:wrap">
-          ${officerBtn}
-          ${(m.semesters||[]).includes(currentSemester)?`<button class="btn btn-sm" title="本學期退出：資料與累積場次都保留" onclick="toggleMemberSemester('${m.id}',false)">本學期退出</button>`:`<button class="btn btn-sm btn-success" onclick="toggleMemberSemester('${m.id}',true)">加回本學期</button>`}
+        <div class="mem-actions">
           <button class="btn btn-sm" onclick="addTask('${m.id}')">+任務</button>
           <button class="btn btn-sm btn-danger" onclick="removeTask('${m.id}')">−任務</button>
           ${avail>0?`<button class="btn btn-sm btn-purple" onclick="redeemTask('${m.id}')">兌換</button>`:''}
-          ${redeemed>0?`<button class="btn btn-sm" onclick="undoRedeem('${m.id}')" title="把已兌換次數 −1（點錯時使用）">取消兌換</button>`:''}
-          <button class="btn btn-sm" onclick="openEditMember('${m.id}')">編輯</button>
-          <button class="btn btn-sm" onclick="viewMemberDetail('${m.id}')">任務／紀錄</button>
-          <button class="btn btn-sm btn-danger" onclick="delMember('${m.id}')">刪除</button>
+          <button class="btn btn-sm" onclick="openMemberMenu(event,'${m.id}')" title="更多操作">⋯ 更多</button>
+        </div>
         </div>
       </td>
     </tr>`;
   }).join('');
 }
+
+// 「⋯ 更多」浮動選單：把次要操作收起來，列表更乾淨
+function closeMemberMenu(){const el=document.getElementById('mem-menu');if(el)el.remove();}
+function openMemberMenu(ev,id){
+  ev.stopPropagation();
+  const had=document.getElementById('mem-menu');closeMemberMenu();
+  if(had&&had.dataset.id===id)return;
+  const m=members.find(x=>x.id===id);if(!m)return;
+  const inCur=(m.semesters||[]).includes(currentSemester);
+  const items=[
+    [m.isOfficer?'🔻 取消幹部':'⭐ 設為幹部',`setOfficer('${id}',${!m.isOfficer})`],
+    ['📄 任務／紀錄',`viewMemberDetail('${id}')`],
+    ['✏️ 編輯資料',`openEditMember('${id}')`],
+    inCur?['🚪 本學期退出',`toggleMemberSemester('${id}',false)`]:['↩️ 加回本學期',`toggleMemberSemester('${id}',true)`],
+    (m.redeemedCount||0)>0?['↶ 取消兌換（已兌換 −1）',`undoRedeem('${id}')`]:null,
+    ['🗑 刪除社員',`delMember('${id}')`,'danger']
+  ].filter(Boolean);
+  const d=document.createElement('div');d.id='mem-menu';d.dataset.id=id;
+  d.innerHTML=items.map(([t,f,c])=>`<button type="button" class="${c||''}" onclick="closeMemberMenu();${f}">${t}</button>`).join('');
+  document.body.appendChild(d);
+  const r=ev.currentTarget.getBoundingClientRect();
+  const h=d.offsetHeight,w=d.offsetWidth;
+  d.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.right-w))+'px';
+  d.style.top=(r.bottom+h+8>window.innerHeight?Math.max(8,r.top-h-4):r.bottom+4)+'px';
+}
+document.addEventListener('click',closeMemberMenu);
+window.addEventListener('scroll',closeMemberMenu,true);
 
 // ═══ MEMBER DRAG-REORDER (mirrors equipment drag-sort, no type restriction) ═══
 let dragMemberId=null;
