@@ -441,9 +441,7 @@ hr{border:none;border-top:1px solid #f0f0f0;margin:12px 0}
         <div class="rt-search"><span>🔍</span><input type="text" id="mem-search" placeholder="搜尋姓名／學號／系級" oninput="renderMembers()"></div>
         <select id="mem-semester" class="rt-sem" onchange="setSemView('memSemester',this.value)" title="學期"></select>
         <select id="mem-role" onchange="renderMembers()" title="身分"><option value="all">全部身分</option><option value="officer">幹部</option><option value="normal">一般</option></select>
-        <select id="mem-sort" onchange="setMemSort(this.value)" title="排序方式">
-          <option value="manual">排序：手動（可拖曳）</option><option value="officer">排序：幹部優先</option><option value="name">排序：姓名</option><option value="sid">排序：學號</option><option value="dept">排序：系級</option><option value="tasks">排序：場次多→少</option><option value="avail">排序：可兌換多→少</option>
-        </select>
+        <button type="button" class="btn" id="mem-sort-btn" onclick="openMemberSortMenu(event)" title="可複選：依勾選順序排序" style="padding:7px 10px;font-size:12px">排序：手動 ▾</button>
       </div>
       <div class="rt-group rt-actions">
         <button type="button" class="btn btn-sm btn-primary" onclick="openImportModal()">📥 匯入社員（Excel）</button>
@@ -2770,9 +2768,40 @@ const MEM_SORTS={
   avail:(a,b)=>memberAvail(b)-memberAvail(a)
 };
 function memberAvail(m){return Math.max(0,Math.floor((m.taskCount||0)/(redeemThreshold||3))-(m.redeemedCount||0));}
-async function setMemSort(v){
-  uiPrefs.memSort=v;renderMembers();
+const MEM_SORT_LABELS={officer:'幹部優先',name:'姓名',sid:'學號',dept:'系級',tasks:'場次多→少',avail:'可兌換多→少'};
+function memSortKeys(){
+  if(Array.isArray(uiPrefs.memSortKeys))return uiPrefs.memSortKeys.filter(k=>MEM_SORTS[k]);
+  const o=uiPrefs.memSort;return o&&o!=='manual'&&MEM_SORTS[o]?[o]:[];
+}
+async function setMemSortKeys(keys){
+  uiPrefs.memSortKeys=keys;uiPrefs.memSort=keys.length?keys[0]:'manual';
+  renderMembers();
   try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存設定失敗：'+e.message);}
+}
+// 排序選單：可複選，依「勾選的先後」決定優先順序（先勾的優先）
+function openMemberSortMenu(ev){
+  ev.stopPropagation();
+  const had=document.getElementById('mem-menu');closeMemberMenu();
+  if(had&&had.dataset.id==='sort')return;
+  drawMemberSortMenu(ev.currentTarget);
+}
+function drawMemberSortMenu(btn){
+  closeMemberMenu();
+  const keys=memSortKeys();
+  const d=document.createElement('div');d.id='mem-menu';d.dataset.id='sort';
+  d.onclick=e=>e.stopPropagation();
+  d.innerHTML='<div style="font-size:11px;color:#6b7280;padding:4px 10px">可複選，依勾選順序排序（先勾的優先）</div>'+
+    Object.keys(MEM_SORT_LABELS).map(k=>{const n=keys.indexOf(k)+1;return `<button type="button" data-k="${k}">${n?`<span style="display:inline-block;min-width:18px;height:18px;line-height:18px;text-align:center;border-radius:9px;background:#1d4ed8;color:#fff;font-size:11px;margin-right:6px">${n}</span>`:'<span style="display:inline-block;min-width:18px;margin-right:6px;color:#9ca3af">○</span>'}${MEM_SORT_LABELS[k]}</button>`;}).join('')+
+    `<button type="button" data-k="" style="border-top:1px solid #f1f5f9;margin-top:2px;color:#6b7280">↺ 清除（手動，可拖曳）</button>`;
+  document.body.appendChild(d);
+  d.querySelectorAll('button').forEach(b=>b.onclick=async e=>{
+    e.stopPropagation();const k=b.dataset.k;let ks=memSortKeys();
+    if(!k)ks=[];else if(ks.includes(k))ks=ks.filter(x=>x!==k);else ks=[...ks,k];
+    await setMemSortKeys(ks);
+    const bt=document.getElementById('mem-sort-btn');drawMemberSortMenu(bt);
+  });
+  const r=btn.getBoundingClientRect();
+  d.style.left=Math.max(8,Math.min(window.innerWidth-d.offsetWidth-8,r.left))+'px';d.style.top=(r.bottom+4)+'px';
 }
 // 工具列的「更多」選單（把不常用的功能收起來，工具列保持乾淨）
 function openMemberToolMenu(ev){
@@ -2796,12 +2825,12 @@ function renderMembers(){
   const memView=uiPrefs.memSemester||'current';
   const mq=(document.getElementById('mem-search')?.value||'').trim().toLowerCase();
   const mrole=document.getElementById('mem-role')?.value||'all';
-  const memSort=uiPrefs.memSort||'manual';
-  {const ss=document.getElementById('mem-sort');if(ss)ss.value=memSort;}
+  const memKeys=memSortKeys(),manualSort=!memKeys.length;
+  {const sb=document.getElementById('mem-sort-btn');if(sb){sb.textContent='排序：'+(manualSort?'手動':memKeys.map(k=>MEM_SORT_LABELS[k]).join('＋'))+' ▾';sb.style.borderColor=manualSort?'':'#93c5fd';sb.style.background=manualSort?'':'#eff6ff';}}
   const viewMembers=members.filter(m=>memInView(m,memView)&&(mrole==='all'||(mrole==='officer')===!!m.isOfficer)&&
     (!mq||[m.name,m.sid,m.dept].some(x=>String(x||'').toLowerCase().includes(mq))));
-  {const hh=document.getElementById('mem-sort-hint');if(hh)hh.textContent=memSort==='manual'?'☰ 拖曳社員列可調整順序':'目前依排序選項顯示，改回「手動」才能拖曳';}
-  if(memSort!=='manual'&&MEM_SORTS[memSort])viewMembers.sort(MEM_SORTS[memSort]); // 只改顯示順序，不動資料
+  {const hh=document.getElementById('mem-sort-hint');if(hh)hh.textContent=manualSort?'☰ 拖曳社員列可調整順序':'目前依排序選項顯示，改回「手動」才能拖曳';}
+  if(!manualSort)viewMembers.sort((x,y)=>{for(const k of memKeys){const c=MEM_SORTS[k](x,y);if(c)return c;}return 0;}); // 只改顯示順序，不動資料
   document.getElementById('members-empty').style.display=viewMembers.length?'none':'block';
   if(!viewMembers.length){tbody.innerHTML='';return;}
   tbody.innerHTML=viewMembers.map(m=>{
@@ -2823,7 +2852,7 @@ function renderMembers(){
       avail:`<td>${avail>0?`<span style="color:#1d4ed8;font-weight:600">${avail} 次</span>`:'—'}</td>`,
       progress:`<td>${T<=10?`<span class="token-bar">${Array.from({length:T},(_,i)=>`<span class="token${prog>i?' filled':''}"></span>`).join('')}</span> `:''}<span style="cursor:pointer" onclick="editRedeemThreshold()" title="點一下修改規定次數">${prog}/${T}</span></td>`
     };
-    return`<tr draggable="${memSort==='manual'}" data-id="${m.id}"
+    return`<tr draggable="${manualSort}" data-id="${m.id}"
       ondragstart="memberDragStart(event,'${m.id}')"
       ondragover="memberDragOver(event,'${m.id}')"
       ondrop="memberDragDrop(event,'${m.id}')"
@@ -2879,7 +2908,7 @@ function memberDragOver(e,id){
 }
 function memberDragLeave(e){e.currentTarget.classList.remove('drop-target');}
 async function memberDragDrop(e,targetId){
-  if((uiPrefs.memSort||'manual')!=='manual')return;
+  if(memSortKeys().length)return;
   e.currentTarget.classList.remove('drop-target');
   if(!dragMemberId||dragMemberId===targetId)return;
   const src=members.find(x=>x.id===dragMemberId),tgt=members.find(x=>x.id===targetId);
