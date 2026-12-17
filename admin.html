@@ -2142,6 +2142,80 @@ function getBusyCards(eqId,start,end,excludeId){
 
 // ═══ TIME / CAT CHANGE ═══
 let eqFilter='all',selectedEq={},assignedCards={};
+// ── 新增借用：相機搭配鏡頭（與借用端同一套規則）──
+let lensPair={},autoLens={};
+function _nm(s){return String(s||'').trim().toLowerCase().replace(/\s+/g,'');}
+function lensFit(cam,lens){
+  const lm=_nm(lens.mount),cm=_nm(cam.mount);
+  if(!lm||!cm)return 1;
+  if(lm===cm)return 2;
+  if((cam.altMounts||[]).some(x=>_nm(x)===lm))return 2;
+  return 0;
+}
+function lensAllowedNow(e){
+  const cat=document.getElementById('b-cat').value;if(!cat)return false;
+  if(e.eqStatus==='disabled'||e.eqStatus==='lost')return false;
+  const bName=(document.getElementById('b-name').value||'').trim(),bSid=(document.getElementById('b-sid').value||'').trim(),bPhone=(document.getElementById('b-phone').value||'').trim();
+  const officer=bName&&bSid&&bPhone&&members.some(m=>m.name===bName&&m.sid===bSid&&m.phone===bPhone&&m.isOfficer===true);
+  const al=e.allow||[];
+  if(cat==='personal'&&officer)return al.includes('personal')||al.includes('task');
+  return al.includes(cat);
+}
+function releaseLens(l){
+  if(!l)return;
+  if((autoLens[l]||0)>0){
+    autoLens[l]--;if(autoLens[l]<=0)delete autoLens[l];
+    if(selectedEq[l]){selectedEq[l]--;if(selectedEq[l]<=0){delete selectedEq[l];delete assignedCards[l];}}
+  }
+}
+function reconcilePairs(){
+  Object.keys(lensPair).forEach(cid=>{
+    const n=selectedEq[cid]||0,arr=lensPair[cid];
+    while(arr.length>n)releaseLens(arr.pop());
+    if(!n)delete lensPair[cid];
+  });
+  const cnt={};
+  Object.keys(lensPair).forEach(cid=>{lensPair[cid]=lensPair[cid].map(l=>{
+    if(!l)return'';cnt[l]=(cnt[l]||0)+1;
+    if(cnt[l]>(selectedEq[l]||0)){cnt[l]--;return'';}
+    return l;});});
+  Object.keys(autoLens).forEach(l=>{autoLens[l]=Math.min(autoLens[l],selectedEq[l]||0);if(autoLens[l]<=0)delete autoLens[l];});
+}
+function setLensPair(camId,idx,lensId){
+  const arr=lensPair[camId]=lensPair[camId]||[];
+  const prev=arr[idx]||'';
+  if(prev===lensId)return;
+  releaseLens(prev);
+  arr[idx]=lensId||'';
+  if(lensId){
+    const paired=Object.values(lensPair).reduce((s,x)=>s+x.filter(y=>y===lensId).length,0);
+    if(paired>(selectedEq[lensId]||0)){selectedEq[lensId]=(selectedEq[lensId]||0)+1;autoLens[lensId]=(autoLens[lensId]||0)+1;}
+  }
+  renderEqList();renderSelected();
+}
+function lensPairHtml(){
+  const start=document.getElementById('b-start').value,end=document.getElementById('b-end').value;
+  const hasTime=start&&end&&new Date(end)>new Date(start);
+  const cams=Object.keys(selectedEq).map(id=>equipment.find(x=>x.id===id)).filter(e=>e&&eqRole(e)==='camera');
+  let out='';
+  cams.forEach(cam=>{
+    const lenses=equipment.filter(l=>eqRole(l)==='lens'&&lensAllowedNow(l)&&lensFit(cam,l)>0);
+    if(!lenses.length)return;
+    for(let i=0;i<selectedEq[cam.id];i++){
+      const cur=(lensPair[cam.id]||[])[i]||'';
+      const opt=l=>{
+        const usable=(l.usableQty!=null?l.usableQty:l.qty);
+        const avail=hasTime?getAvail(l.id,start,end):usable;
+        const full=cur!==l.id&&(selectedEq[l.id]||0)>=avail;
+        return`<option value="${l.id}" ${cur===l.id?'selected':''} ${full?'disabled':''}>${escHtml(l.name)}${l.mount?'（'+escHtml(l.mount)+'）':''}${lensFit(cam,l)===1?' ·卡口未標示':''}${full?' (此時段已滿)':''}</option>`;
+      };
+      out+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><span style="min-width:90px;font-size:12px;color:#6b7280">${escHtml(cam.name)}${selectedEq[cam.id]>1?' 第'+(i+1)+'台':''}</span>
+        <select onchange="setLensPair('${cam.id}',${i},this.value)" style="flex:1;padding:4px 6px;font-size:12px"><option value="" ${!cur?'selected':''}>（不搭配鏡頭，只借機身）</option>${lenses.map(opt).join('')}</select></div>`;
+    }
+  });
+  if(!out)return'';
+  return`<div style="margin-top:8px;border-top:1px dashed #e2e8f0;padding-top:8px"><div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">🔭 搭配鏡頭（可不選；只列出卡口相容的鏡頭）</div>${out}</div>`;
+}
 function onTimeChange(){
   const start=document.getElementById('b-start').value,end=document.getElementById('b-end').value;
   if(start&&end)document.getElementById('time-reminder').style.display='none';
@@ -2156,7 +2230,7 @@ function onTimeChange(){
   renderEqList();
 }
 function onCatChange(){
-  selectedEq={};assignedCards={};
+  selectedEq={};assignedCards={};lensPair={};autoLens={};
   const cat=document.getElementById('b-cat').value;
   // 用途/任務名稱欄位對所有類別都開放填寫；只有「社內任務」強制必填（label 加星號、送出時檢查）
   applyTaskNameText(cat,'task-name-label','b-task-name');
@@ -2295,7 +2369,7 @@ function renderEqList(){
     const noteTxt=e.note?`<div style="font-size:11px;color:#9ca3af;margin-top:1px">${e.note}</div>`:'';
     return`<div class="eq-item">
       <div>
-        <div class="eq-name"><span class="eq-status-dot ${eqStatusDotClass(e.eqStatus||'available')}"></span>${e.name}${locTxt}</div>
+        <div class="eq-name"><span class="eq-status-dot ${eqStatusDotClass(e.eqStatus||'available')}"></span>${e.name}${locTxt}${e.mount&&eqRole(e)?`<span style="font-size:10px;background:#e0e7ff;color:#3730a3;border-radius:4px;padding:1px 5px;margin-left:4px">${eqRole(e)==='camera'?'📷':'🔭'} ${escHtml(e.mount)}</span>`:''}</div>
         <div class="eq-count">${e.type}・${availTxt}・${st}
           <button style="border:none;background:none;color:#3b82f6;font-size:11px;cursor:pointer;padding:0 4px" onclick="openEqSchedule('${e.id}')">📅時段</button>
         </div>
@@ -2322,6 +2396,7 @@ function changeEq(id,delta){
 }
 
 function renderSelected(){
+  reconcilePairs();
   const ids=Object.keys(selectedEq);
   const card=document.getElementById('selected-card');
   if(!ids.length){card.style.display='none';return;}
@@ -2329,7 +2404,7 @@ function renderSelected(){
   document.getElementById('selected-list').innerHTML=ids.map(id=>{
     const e=equipment.find(x=>x.id===id);
     return`<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:12px"><span>${e?e.name:id}</span><span style="color:#9ca3af">× ${selectedEq[id]}</span></div>`;
-  }).join('');
+  }).join('')+lensPairHtml();
   // Card assignment for memory cards — only status==='available' cards are selectable
   const memIds=ids.filter(id=>{const e=equipment.find(x=>x.id===id);return e&&(e.cards||[]).length>0;});
   const wrap=document.getElementById('card-assign-wrap');
@@ -2466,10 +2541,10 @@ async function submitBorrow(){
   const btn=document.querySelector('#page-borrow .btn-primary');
   if(btn)btn.disabled=true;
   try{
-    const d=await api('/api/member/submit',{method:'POST',body:JSON.stringify({name,dept,sid,phone,email,cat,taskName,start,end,note,equipment:eqItems,collabs})});
+    const d=await api('/api/member/submit',{method:'POST',body:JSON.stringify({name,dept,sid,phone,email,cat,taskName,start,end,note,equipment:eqItems,collabs,lensPairs:Object.entries(lensPair).flatMap(([cid,arr])=>arr.filter(Boolean).map(l=>({cameraId:cid,lensId:l})))})});
     // Reload full state so admin sees immediately
     await loadAdminState();
-    selectedEq={};assignedCards={};
+    selectedEq={};assignedCards={};lensPair={};autoLens={};
     ['b-name','b-dept','b-sid','b-phone','b-email','b-note','b-task-name'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
     document.getElementById('b-cat').value='';
     document.getElementById('member-hint').style.display='none';
