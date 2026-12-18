@@ -216,6 +216,79 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 .g-body a{color:#1d4ed8;word-break:break-all}
 
 #guide-list .g-body img,#gp-body .g-body img{max-width:min(100%,560px);display:block}
+/* ═══ 主題層：整體質感（只改外觀，不改功能）═══ */
+:root{--ink:#0f172a;--navy:#12162b;--line:#e6eaf2;--soft:#f8fafc;--accent:#2563eb;--accent-d:#1d4ed8;--live:#ef4444}
+body{font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#f1f4f9;color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+table,.stat-num,.opt-cnt,.badge{font-variant-numeric:tabular-nums}
+/* 導覽列：深色控制台，品牌旁一顆小紅點（像電視台的 on-air 燈） */
+#nav{background:linear-gradient(180deg,#151a33,#0f1327);box-shadow:0 1px 0 rgba(255,255,255,.05),0 4px 14px rgba(15,23,42,.18);padding:0 22px}
+.logo{display:flex;align-items:center;gap:9px;letter-spacing:.02em}
+.logo::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--live);box-shadow:0 0 0 3px rgba(239,68,68,.22),0 0 10px rgba(239,68,68,.55)}
+.nav-btn{border-bottom:none;border-radius:9px;margin:7px 1px;padding:7px 13px;color:#9aa3bd;font-weight:500}
+.nav-btn:hover{color:#fff;background:rgba(255,255,255,.06)}
+.nav-btn.active{color:#fff;background:rgba(79,195,247,.16);box-shadow:inset 0 -2px 0 #4fc3f7}
+#admin-badge{background:linear-gradient(135deg,#5fd0ff,#38b6f0);color:#07203a}
+/* 頁面標題 */
+.page{padding:26px 22px 40px}
+.section-header{margin-bottom:16px}
+.section-header h2{font-size:22px;font-weight:700;letter-spacing:.01em;color:var(--ink)}
+.page-sub{font-size:13px!important}
+/* 卡片 */
+.card,.cal-widget,.stat,.ui-card,.set-card,.gcard{border-color:var(--line)}
+.card,.cal-widget{border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.04);padding:20px}
+.card-title{font-size:15px;color:var(--ink);margin-bottom:14px}
+.stat{position:relative;overflow:hidden;border-radius:12px;padding:16px 10px 14px}
+.stat::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--c,#cbd5e1)}
+#records-stats .stat:nth-child(1){--c:#f59e0b}#records-stats .stat:nth-child(2){--c:#8b5cf6}#records-stats .stat:nth-child(3){--c:#f97316}#records-stats .stat:nth-child(4){--c:#ef4444}
+#records-stats .stat:nth-child(5){--c:#22c55e}#records-stats .stat:nth-child(6){--c:#94a3b8}#records-stats .stat:nth-child(7){--c:#dc2626}#records-stats .stat:nth-child(8){--c:#475569}
+.stat-num{font-size:24px;letter-spacing:-.01em}
+.stat-label{font-size:12px}
+/* 表格 */
+th{background:var(--soft);color:#64748b;font-size:12px;font-weight:600;border-bottom:1px solid var(--line);padding:10px 10px}
+td{padding:9px 10px;border-bottom:1px solid #f1f4f9}
+tr:hover td{background:#f8fafc}
+thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-right-radius:8px}
+.cat-drag-row td{background:#eef3ff;color:#334155;border-top:1px solid #dbe5ff}
+/* 按鈕與輸入框 */
+.btn{border-radius:9px;border-color:#d9dee8;font-weight:500}
+.btn:hover{background:#f8fafc;border-color:#b8c0d0}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--accent);border-color:var(--accent);box-shadow:0 1px 2px rgba(37,99,235,.3)}
+.btn-primary:hover{background:var(--accent-d);border-color:var(--accent-d)}
+.btn-success{box-shadow:0 1px 2px rgba(5,150,105,.25)}
+input,select,textarea{border-radius:9px;border-color:#d9dee8;padding:8px 10px}
+input:focus,select:focus,textarea:focus,.search-box:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+.badge{padding:2px 9px}
+.cat-tab{padding:5px 13px}.cat-tab.active{background:var(--ink);border-color:var(--ink)}
+/* 表單：欄位間距稍微放鬆，標籤不再貼著上一個欄位 */
+#page-borrow label:not([style*="flex"]){margin-top:14px;margin-bottom:4px}
+#page-borrow label:first-child{margin-top:0}
+#page-borrow .card .card-title{font-size:15px}
+.eq-item{padding:9px 2px}
+.eq-name{font-size:14px}
+/* 彈出視窗 */
+.modal-bg{background:rgba(15,23,42,.5);backdrop-filter:blur(2px)}
+.modal{border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.28);padding:24px}
+.modal h3{font-size:16px;border-bottom-color:var(--line)}
+.modal-footer{border-top-color:var(--line)}
+#login-box{border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.35);padding:34px}
+/* 分頁標籤（設定頁）改成膠囊 */
+.tabs{border-bottom:none;gap:6px;margin-bottom:18px}
+.tab{border:1px solid transparent;border-radius:999px;padding:7px 15px;margin-bottom:0}
+.tab:hover{background:#e9eef7;color:#475569}
+.tab.active{background:#fff;border-color:var(--line);color:var(--accent-d);box-shadow:0 1px 2px rgba(16,24,40,.06)}
+/* 統計頁 */
+.bar-cell{display:flex;align-items:center;gap:10px;min-width:150px}
+.bar-cell b{min-width:22px;text-align:right}
+.bar-track{flex:1;height:8px;border-radius:6px;background:#eef2f7;overflow:hidden}
+.bar-track i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#60a5fa,#2563eb)}
+.rank-no{display:inline-flex;width:24px;height:24px;border-radius:50%;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:#f1f5f9;color:#64748b}
+.rank-no.top{background:#fef3c7;color:#b45309}
+.kpi-sub{font-size:11px;color:#94a3b8;margin-top:2px}
+@media(max-width:760px){#nav{overflow-x:auto;flex-wrap:nowrap;padding:0 12px}.nav-btn{white-space:nowrap}.page{padding:18px 12px 32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -664,11 +737,12 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 
 <div class="page" id="page-stats">
   <div class="section-header"><h2>器材借用統計</h2></div>
+  <div class="stat-grid" id="stats-kpi"></div>
   <div class="card">
     <div class="card-title">各器材被借次數排行</div>
     <div class="tbl-wrap">
       <table>
-        <thead><tr><th>#</th><th>器材名稱</th><th>分類</th><th>被借次數</th><th>目前狀態</th></tr></thead>
+        <thead><tr><th>排名</th><th>器材名稱</th><th>分類</th><th>被借次數</th><th>目前狀態</th></tr></thead>
         <tbody id="stats-body"></tbody>
       </table>
     </div>
@@ -3774,16 +3848,28 @@ async function deleteEq(id){
 function renderStats(){
   const cnt={};records.forEach(r=>(r.equipment||[]).forEach(e=>{cnt[e.id]=(cnt[e.id]||0)+e.qty;}));
   const sorted=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
-  document.getElementById('stats-body').innerHTML=sorted.map(([id,n],i)=>{
+  const max=sorted.length?sorted[0][1]:1;
+  const st=r=>computeStatus(r);
+  const activeN=records.filter(r=>st(r)==='active').length,overN=records.filter(r=>st(r)==='overdue').length;
+  const usedKinds=sorted.length,totalKinds=equipment.length;
+  const pct=totalKinds?Math.round(usedKinds/totalKinds*100):0;
+  const kpi=document.getElementById('stats-kpi');
+  if(kpi)kpi.innerHTML=[
+    {n:records.length,l:'借用申請總數',c:'#475569'},
+    {n:activeN,l:'目前借用中',c:'#f97316'},
+    {n:overN,l:'逾期未還',c:overN?'#ef4444':'#94a3b8'},
+    {n:pct+'%',l:`被借過的器材（${usedKinds}／${totalKinds}）`,c:'#2563eb'}
+  ].map(s=>`<div class="stat" style="--c:${s.c}"><div class="stat-num" style="color:${s.c}">${s.n}</div><div class="stat-label">${s.l}</div></div>`).join('');
+  document.getElementById('stats-body').innerHTML=sorted.length?sorted.map(([id,n],i)=>{
     const e=equipment.find(x=>x.id===id);
-    const inUse=records.filter(r=>computeStatus(r)==='active').reduce((s,r)=>{const item=(r.equipment||[]).find(x=>x.id===id);return s+(item?item.qty:0);},0);
+    const inUse=records.filter(r=>st(r)==='active').reduce((s,r)=>{const item=(r.equipment||[]).find(x=>x.id===id);return s+(item?item.qty:0);},0);
     return`<tr>
-      <td style="font-weight:600;color:#6b7280">#${i+1}</td>
-      <td>${e?e.name:id}</td><td><span class="badge badge-done">${e?e.type:'—'}</span></td>
-      <td><strong>${n}</strong></td>
+      <td><span class="rank-no ${i<3?'top':''}">${i+1}</span></td>
+      <td style="font-weight:600">${e?escHtml(e.name):escHtml(id)}</td><td><span class="badge badge-done">${e?escHtml(e.type):'—'}</span></td>
+      <td><div class="bar-cell"><b>${n}</b><div class="bar-track"><i style="width:${Math.max(4,Math.round(n/max*100))}%"></i></div></div></td>
       <td>${inUse>0?'<span class="badge badge-active">借用中</span>':'<span class="badge badge-done">閒置</span>'}</td>
     </tr>`;
-  }).join('');
+  }).join(''):'<tr><td colspan="5" style="text-align:center;color:#9ca3af;padding:28px">還沒有借用資料，有人借用後這裡就會出現排行</td></tr>';
 }
 
 // ═══ SETTINGS ═══
