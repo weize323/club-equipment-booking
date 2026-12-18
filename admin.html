@@ -207,6 +207,14 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 /* 操作紀錄 */
 .audit-tag{display:inline-block;font-size:12px;border-radius:6px;padding:1px 8px;background:#f1f5f9;color:#334155;font-weight:600}
 .audit-tag.bad{background:#fef2f2;color:#b91c1c}.audit-tag.ok{background:#ecfdf5;color:#047857}
+/* 已選器材：直接增減／移除 */
+.sel-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed #f1f5f9}
+.sel-name{font-size:13px;min-width:0;flex:1}
+.sel-ctl{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.sel-ctl b{min-width:18px;text-align:center;font-size:13px}
+.sel-ctl button{width:26px;height:26px;border:1px solid #d5dde8;background:#fff;border-radius:8px;cursor:pointer;font-size:14px;line-height:1;padding:0;color:#334155;font-family:inherit}
+.sel-ctl button:hover:not(:disabled){background:#f1f5f9}.sel-ctl button:disabled{opacity:.35;cursor:not-allowed}
+.sel-ctl .sel-x{margin-left:4px;color:#dc2626;border-color:#fecaca;font-size:12px}.sel-ctl .sel-x:hover{background:#fef2f2!important}
 /* 器材教學頁 */
 .gd-link{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
 .gd-link input{flex:1;min-width:200px;padding:5px 9px;font-size:12px;background:#f9fafb}
@@ -3024,7 +3032,10 @@ function renderSelected(){
   card.style.display='block';
   document.getElementById('selected-list').innerHTML=ids.map(id=>{
     const e=equipment.find(x=>x.id===id);
-    return`<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:12px"><span>${e?e.name:id}</span><span style="color:#9ca3af">× ${selectedEq[id]}</span></div>`;
+    const q=selectedEq[id],usable=e?(e.usableQty!=null?e.usableQty:e.qty):q;
+    const _s=document.getElementById('b-start').value,_e=document.getElementById('b-end').value;
+    const maxQ=(e&&_s&&_e&&new Date(_e)>new Date(_s))?getAvail(id,_s,_e):usable;
+    return`<div class="sel-row"><span class="sel-name">${e?e.name:id}</span><span class="sel-ctl"><button type="button" onclick="changeEq('${id}',-1)" aria-label="減少">−</button><b>${q}</b><button type="button" onclick="changeEq('${id}',1)" ${q>=maxQ?'disabled':''} aria-label="增加">+</button><button type="button" class="sel-x" onclick="changeEq('${id}',-999)" title="移除這項" aria-label="移除">✕</button></span></div>`;
   }).join('')+lensPairHtml();
   // Card assignment for memory cards — only status==='available' cards are selectable
   const memIds=ids.filter(id=>{const e=equipment.find(x=>x.id===id);return e&&(e.cards||[]).length>0;});
