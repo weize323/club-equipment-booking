@@ -69,6 +69,59 @@ input:focus,select:focus{border-color:#3b82f6}
 #fb-box .fb-btns{display:flex;gap:8px;margin-top:14px}
 #fb-box .fb-btns button{flex:1;padding:9px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit}
 #fb-box .fb-btns .fb-send{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+/* ── 外觀美化（只改樣式，功能不變） ── */
+:root{--ink:#0f172a;--accent:#2563eb;--accent-d:#1d4ed8;--line:#e2e8f0}
+body{background:#f1f5f9;color:var(--ink);-webkit-font-smoothing:antialiased}
+#header{position:relative;background:linear-gradient(135deg,#0b1220,#16213e 60%,#1e2a4a);padding:26px 20px 22px;box-shadow:0 6px 24px rgba(15,23,42,.18)}
+#header h1{font-size:22px;letter-spacing:.5px;display:inline-flex;align-items:center;gap:10px}
+#header h1::before{content:"";width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 4px rgba(239,68,68,.25),0 0 12px rgba(239,68,68,.7)}
+.section-tabs{background:#e2e8f0;border-radius:14px;padding:4px;gap:4px;margin:20px 0 18px}
+.sec-tab{border:none;border-radius:11px;background:transparent;padding:11px 8px;color:#64748b}
+.sec-tab:hover{color:var(--ink)}
+.sec-tab.active{background:#fff;color:var(--accent-d);box-shadow:0 2px 8px rgba(15,23,42,.12);border:none}
+.card{border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.04)}
+.card-title{font-size:15px;color:var(--ink);margin-bottom:14px;font-weight:700}
+label{margin-top:14px;margin-bottom:4px;font-weight:500}
+input,select,textarea{border:1px solid #d5dde8;border-radius:10px;padding:9px 12px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus,.search-box:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+input::placeholder,textarea::placeholder{color:#a3b0c2}
+input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
+:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+.btn{border-radius:10px}
+.btn-primary{background:linear-gradient(180deg,#2f6df0,#1d4ed8);box-shadow:0 2px 8px rgba(29,78,216,.28)}
+.btn-primary:hover{background:linear-gradient(180deg,#2563eb,#1e40af)}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed}
+.btn-outline{border-color:#d5dde8}
+.cat-tab{padding:5px 13px}.cat-tab:hover{border-color:#94a3b8;color:var(--ink)}
+.cat-tab.active{background:var(--ink);border-color:var(--ink)}
+.search-box{border-radius:10px;padding:9px 12px}
+.eq-item{padding:10px 2px}.eq-name{font-size:14px}
+.time-banner{border-left:4px solid #facc15;border-radius:8px;background:#fffbeb;border-color:#fde68a;border-left-color:#facc15}
+.conflict-warn{border-radius:8px}
+.hint-box{border-radius:8px}
+.rec-card{border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.verify-hero{border-radius:14px;padding:18px 20px;background:linear-gradient(135deg,#1d4ed8,#3b82f6 70%,#60a5fa);box-shadow:0 8px 22px rgba(37,99,235,.25)}
+.verify-hero h3{font-size:16px}
+.step-n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:700;margin-right:8px;vertical-align:1px}
+.step-n.alt{background:#94a3b8}
+.opt-tag{margin-left:8px;font-size:11px;font-weight:500;color:#94a3b8;background:#f1f5f9;border-radius:99px;padding:1px 8px}
+.grid-2 > div > label:first-child{margin-top:14px}
+.card > .card-title + .grid-2 > div > label:first-child{margin-top:0}
+.card > .grid-2:first-child > div > label:first-child{margin-top:0}
+.grid-2{row-gap:0}
+@media(max-width:540px){.grid-2 > div + div > label:first-child{margin-top:14px!important}}
+#ub-task-name-wrap > label{margin-top:14px}
+#ub-selected-card{border-left:4px solid var(--accent)}
+.submit-bar{position:sticky;bottom:0;z-index:5;margin-top:6px;padding:12px 14px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:0 -4px 18px rgba(15,23,42,.08);display:flex;align-items:center;gap:14px}
+.submit-sum{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600;color:#64748b}
+.submit-sum .has{color:var(--accent-d)}
+.submit-sum .sub{font-size:11px;font-weight:400;color:#94a3b8}
+.submit-bar .btn-primary{width:auto;padding:11px 22px;font-size:14px;white-space:nowrap}
+@media(max-width:560px){.submit-bar{flex-direction:column;align-items:stretch;gap:8px}.submit-bar .btn-primary{width:100%}.container{padding:0 10px 90px}}
+#fb-fab{box-shadow:0 6px 18px rgba(29,78,216,.35);bottom:88px}
+#fb-bg{backdrop-filter:blur(3px)}
+#fb-box{border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.3)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -85,7 +138,7 @@ input:focus,select:focus{border-color:#3b82f6}
   <!-- 申請借用 -->
   <div id="borrow-area">
     <div class="card">
-      <div class="card-title">借用人資訊</div>
+      <div class="card-title"><span class="step-n">1</span>借用人資訊</div>
       <div class="grid-2">
         <div><label>姓名 *</label><input type="text" id="ub-name" placeholder="輸入姓名"></div>
         <div><label>系級 *</label><input type="text" id="ub-dept" placeholder="例：行銷三乙"></div>
@@ -122,7 +175,7 @@ input:focus,select:focus{border-color:#3b82f6}
     </div>
 
     <div class="card">
-      <div class="card-title">② 先填時間，再選器材</div>
+      <div class="card-title"><span class="step-n">2</span>先填時間，再選器材</div>
       <div class="grid-2">
         <div><label>借出日期時間 *</label><input type="datetime-local" id="ub-start" onchange="onUTimeChange()"></div>
         <div><label>預計歸還日期時間 *</label><input type="datetime-local" id="ub-end" onchange="onUTimeChange()"></div>
@@ -131,7 +184,7 @@ input:focus,select:focus{border-color:#3b82f6}
     </div>
 
     <div class="card">
-      <div class="card-title">③ 選擇器材</div>
+      <div class="card-title"><span class="step-n">3</span>選擇器材</div>
       <div class="time-banner" id="ub-time-reminder">⏱ 請先填寫借用時間，系統將顯示該時段可借狀態</div>
       <input class="search-box" type="text" id="ub-eq-search" placeholder="搜尋器材名稱..." oninput="renderUEqList()">
       <div class="cat-tabs" id="ub-cat-tabs">
@@ -139,7 +192,7 @@ input:focus,select:focus{border-color:#3b82f6}
       </div>
       <div class="conflict-warn" id="ub-conflict-warn"></div>
       <div class="err" id="ub-err-eq" style="margin-bottom:6px">請至少選擇一項器材</div>
-      <div id="ub-eq-list" style="max-height:380px;overflow-y:auto"></div>
+      <div id="ub-eq-list" style="max-height:min(480px,calc(100vh - 320px));min-height:200px;overflow-y:auto"></div>
     </div>
 
     <div class="card" id="ub-selected-card" style="display:none">
@@ -151,9 +204,11 @@ input:focus,select:focus{border-color:#3b82f6}
       </div>
     </div>
 
-    <div class="card"><label>備註</label><textarea id="ub-note" rows="2" style="resize:vertical"></textarea></div>
-    <button class="btn btn-primary" id="ub-submit-btn" onclick="submitUBorrow()">送出借用申請</button>
-    <p style="font-size:12px;color:#94a3b8;text-align:center;margin-top:8px">時段有衝突時仍可送出，由管理員審核決定</p>
+    <div class="card"><div class="card-title"><span class="step-n alt">4</span>備註<span class="opt-tag">選填</span></div><textarea id="ub-note" rows="2" style="resize:vertical" placeholder="例：需要備用電池、想借三腳架一起用…"></textarea></div>
+    <div class="submit-bar">
+      <div class="submit-sum"><span id="ub-count">尚未選擇器材</span><span class="sub">時段有衝突時仍可送出，由管理員審核決定</span></div>
+      <button class="btn btn-primary" id="ub-submit-btn" onclick="submitUBorrow()">送出借用申請</button>
+    </div>
   </div>
 
   <!-- 查詢 -->
@@ -705,6 +760,8 @@ function renderUSelected(){
   uReconcilePairs();
   const ids=Object.keys(uSelectedEq);
   const card=document.getElementById('ub-selected-card');
+  const cnt=document.getElementById('ub-count');
+  if(cnt){const n=ids.reduce((s,i)=>s+(+uSelectedEq[i]||0),0);cnt.textContent=ids.length?`已選 ${ids.length} 項器材（共 ${n} 件）`:'尚未選擇器材';cnt.classList.toggle('has',!!ids.length);}
   if(!ids.length){card.style.display='none';return;}
   card.style.display='block';
   document.getElementById('ub-selected-list').innerHTML=ids.map(id=>{
