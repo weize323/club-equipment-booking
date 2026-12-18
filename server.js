@@ -1395,6 +1395,7 @@ const server=http.createServer(async(req,res)=>{
     if(m==='GET'&&(p==='/guide'||p==='/guide.html'))return fs.createReadStream(path.join(ROOT,'guide.html')).pipe(res);
     if(m==='GET'&&p==='/admin')return fs.createReadStream(path.join(ROOT,'admin.html')).pipe(res);
     if(m==='GET'&&p==='/manifest.webmanifest'){res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'no-cache'});return fs.createReadStream(path.join(ROOT,'pwa','manifest.webmanifest')).pipe(res);}
+    if(m==='GET'&&p==='/admin.webmanifest'){res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'no-cache'});return fs.createReadStream(path.join(ROOT,'pwa','admin.webmanifest')).pipe(res);}
     if(m==='GET'&&p==='/sw.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache','Service-Worker-Allowed':'/'});return fs.createReadStream(path.join(ROOT,'pwa','sw.js')).pipe(res);}
     if(m==='GET'&&p==='/api/health')return json(res,200,{ok:true,records:db.records.length,members:db.members.length,equipment:db.equipment.length});
 
