@@ -1167,22 +1167,27 @@ function uApplyBundleObj(b){
   if(!cat){show('請先選擇上面的「借用類別」，再按套組。','warn');return;}
   const start=document.getElementById('ub-start').value,end=document.getElementById('ub-end').value;
   const hasTime=start&&end&&new Date(end)>new Date(start);
-  const added=[],skipped=[],paired=[];
+  const added=[],skipped=[],paired=[];let had=0;
   b.items.forEach(it=>{
     const e=pubEquipment.find(x=>x.id===it.id);if(!e)return;
     if(!uAllowedForCat(e,cat)){skipped.push(e.name+'（這個借用類別不能借）');return;}
     const usable=(e.usableQty!=null?e.usableQty:e.qty);
     const avail=hasTime?getUAvail(e.id,start,end):usable;
-    const cur=uSelectedEq[e.id]||0,room=Math.max(0,avail-cur),add=Math.min(it.qty,room);
+    const cur=uSelectedEq[e.id]||0,need=Math.max(0,it.qty-cur);   // 已經選了的不重複加：再按一次不會疊加
+    if(need<=0){had++;return;}
+    const room=Math.max(0,avail-cur),add=Math.min(need,room);
     if(add<=0){skipped.push(e.name+(hasTime?'（這個時段已被借完）':'（沒有可用數量）'));return;}
     uSelectedEq[e.id]=cur+add;added.push(e.name+(add>1?'×'+add:''));
-    if(add<it.qty)skipped.push(e.name+`（只加了 ${add} 件，少 ${it.qty-add} 件）`);
+    if(add<need)skipped.push(e.name+`（只加了 ${add} 件，少 ${need-add} 件）`);
   });
   // 鏡頭搭配：套組裡設定好「哪支鏡頭配哪台機身」
   (b.pairs||[]).forEach(pr=>{
     const cam=pubEquipment.find(x=>x.id===pr.cam),lens=pubEquipment.find(x=>x.id===pr.lens);
     if(!cam||!lens)return;
     const n=uSelectedEq[cam.id]||0,arr=uLensPair[cam.id]=uLensPair[cam.id]||[];
+    // 這組搭配已經存在就不重複（同一台機身＋同一支鏡頭，數量以套組內容為準）
+    const wantN=(b.pairs||[]).filter(q=>q.cam===pr.cam&&q.lens===pr.lens).length,haveN=arr.slice(0,n).filter(x=>x===lens.id).length;
+    if(haveN>=wantN){had++;return;}
     let idx=-1;for(let i=0;i<n;i++){if(!arr[i]){idx=i;break;}}
     if(idx<0){skipped.push(`${lens.name}（${cam.name} 沒有空的機身可搭配）`);return;}
     if(!uAllowedForCat(lens,cat)){skipped.push(lens.name+'（這個借用類別不能借）');return;}
@@ -1194,11 +1199,11 @@ function uApplyBundleObj(b){
     uSetLensPair(cam.id,idx,lens.id);paired.push(`${cam.name} ＋ ${lens.name}`);
   });
   renderUEqList();renderUSelected();
-  let html=(added.length||paired.length)?`✅ 已加入「${helpEsc(b.name)}」：${helpEsc(added.join('、')||'（無額外器材）')}`:'沒有加入任何器材。';
+  let html=(added.length||paired.length)?`✅ 已加入「${helpEsc(b.name)}」：${helpEsc(added.join('、')||'（無額外器材）')}`:(had&&!skipped.length?`ℹ️ 「${helpEsc(b.name)}」的內容已經都在已選器材裡了（不會重複加入）。`:'沒有加入任何器材。');
   if(paired.length)html+=`<br>🔭 搭配：${helpEsc(paired.join('、'))}`;
   if(skipped.length)html+=`<br>⚠ 沒加到：${helpEsc(skipped.join('、'))}`;
   if((added.length||paired.length)&&!hasTime)html+=`<br>⏱ 你還沒填借用時間，填好後請再確認每項器材是否可借。`;
-  show(html,(added.length||paired.length)?(skipped.length?'warn':'ok'):'warn');
+  show(html,(added.length||paired.length)?(skipped.length?'warn':'ok'):(had&&!skipped.length?'ok':'warn'));
 }
 
 // ── 安裝成手機 App（Android 可一鍵；iPhone 要用「分享 → 加入主畫面」）──

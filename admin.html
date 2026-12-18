@@ -2279,22 +2279,26 @@ function applyBundle(bid){
     if(eff==='task'&&cat==='personal')return(e.allow||[]).includes('personal')||(e.allow||[]).includes('task');
     return(e.allow||[]).includes(eff);
   };
-  const added=[],skipped=[];
+  const added=[],skipped=[];let had=0;
   b.items.forEach(it=>{
     const e=equipment.find(x=>x.id===it.id);if(!e)return;
     if(!okAllow(e)){skipped.push(e.name+'（這個借用類別不能借）');return;}
     const usable=(e.usableQty!=null?e.usableQty:e.qty);
     const avail=hasTime?getAvail(e.id,start,end):usable;
-    const cur=selectedEq[e.id]||0,room=Math.max(0,avail-cur),add=Math.min(it.qty,room);
+    const cur=selectedEq[e.id]||0,need=Math.max(0,it.qty-cur);   // 已經選了的不重複加：再按一次不會疊加
+    if(need<=0){had++;return;}
+    const room=Math.max(0,avail-cur),add=Math.min(need,room);
     if(add<=0){skipped.push(e.name+(hasTime?'（這個時段已被借完）':'（沒有可用數量）'));return;}
     selectedEq[e.id]=cur+add;added.push(e.name+(add>1?'×'+add:''));
-    if(add<it.qty)skipped.push(e.name+`（只加了 ${add} 件，少 ${it.qty-add} 件）`);
+    if(add<need)skipped.push(e.name+`（只加了 ${add} 件，少 ${need-add} 件）`);
   });
   const paired=[];
   (b.pairs||[]).forEach(pr=>{
     const cam=equipment.find(x=>x.id===pr.cam),lens=equipment.find(x=>x.id===pr.lens);
     if(!cam||!lens)return;
     const n=selectedEq[cam.id]||0,arr=lensPair[cam.id]=lensPair[cam.id]||[];
+    const wantN=(b.pairs||[]).filter(q=>q.cam===pr.cam&&q.lens===pr.lens).length,haveN=arr.slice(0,n).filter(x=>x===lens.id).length;
+    if(haveN>=wantN){had++;return;}
     let idx=-1;for(let i=0;i<n;i++){if(!arr[i]){idx=i;break;}}
     if(idx<0){skipped.push(`${lens.name}（${cam.name} 沒有空的機身可搭配）`);return;}
     if(!okAllow(lens)){skipped.push(lens.name+'（這個借用類別不能借）');return;}
@@ -2306,11 +2310,11 @@ function applyBundle(bid){
     setLensPair(cam.id,idx,lens.id);paired.push(`${cam.name} ＋ ${lens.name}`);
   });
   renderEqList();renderSelected();
-  let html=(added.length||paired.length)?`✅ 已加入「${escHtml(b.name)}」：${escHtml(added.join('、')||'（無額外器材）')}`:'沒有加入任何器材。';
+  let html=(added.length||paired.length)?`✅ 已加入「${escHtml(b.name)}」：${escHtml(added.join('、')||'（無額外器材）')}`:(had&&!skipped.length?`ℹ️ 「${escHtml(b.name)}」的內容已經都在已選器材裡了（不會重複加入）。`:'沒有加入任何器材。');
   if(paired.length)html+=`<br>🔭 搭配：${escHtml(paired.join('、'))}`;
   if(skipped.length)html+=`<br>⚠ 沒加到：${escHtml(skipped.join('、'))}`;
   if((added.length||paired.length)&&!hasTime)html+='<br>⏱ 還沒填借用時間，填好後請再確認每項器材是否可借。';
-  show(html,(added.length||paired.length)?(skipped.length?'warn':'ok'):'warn');
+  show(html,(added.length||paired.length)?(skipped.length?'warn':'ok'):(had&&!skipped.length?'ok':'warn'));
 }
 async function loadBundlesSettings(){
   const box=document.getElementById('bundles-settings-box');if(box&&!bundlesEdit)box.innerHTML='<div class="text-muted">載入中…</div>';
