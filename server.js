@@ -764,6 +764,7 @@ const DEFAULT_SITE_HELP={enabled:true,showHint:true,tabLabel:'❓ 使用說明',
     {id:'h6',icon:'✅',title:'步驟 5｜送出申請',hidden:false,body:'確認資料和器材都沒問題後，按畫面下方的 **「送出借用申請」**。\n- 送出後狀態是 **審核中**，管理員核准後會用 Email 通知你。\n- 送出成功會自動帶你到「查詢借用紀錄」。\n- 如果有欄位沒填完整，畫面會用紅字告訴你哪裡要補。'},
     {id:'h7',icon:'🔍',title:'查詢我的借用紀錄',hidden:false,body:'點上方的 **「查詢借用紀錄」**，輸入姓名、學號、電話驗證後就能看到你所有的申請。狀態的意思：\n- **審核中**：管理員還沒處理。\n- **尚未借出**：已通過，還沒到借出時間。\n- **借用中**：器材目前在你手上。\n- **部分歸還**：有些器材已經還了，還有沒還的。\n- **逾期未還**：超過預計歸還時間還沒還，請盡快處理。\n- **已歸還**：全部都還了。\n- **未通過**：這次申請沒有通過，有疑問請找管理員。'},
     {id:'h8',icon:'📅',title:'查詢器材被借的時段',hidden:false,body:'在「查詢借用紀錄」頁面往下看，有一個 **查詢器材借用時段** 的區塊，輸入器材名稱就能看到它哪些時段已經有人借了，方便你挑一個空檔再申請。'},
+    {id:'h10',icon:'📱',title:'加到手機主畫面（像 App 一樣用）',hidden:false,body:'不用每次都去找網址，加到主畫面後點一下圖示就能開。\n- **Android（Chrome）**：點右上角選單 → 「安裝應用程式」或「加到主畫面」；也可以在這一頁按「📲 安裝到手機主畫面」（有出現才有）。\n- **iPhone（Safari）**：點下方的「分享」按鈕 → 「加入主畫面」。\n- 安裝後打開的畫面和網站一樣，資料也是即時的。'},
     {id:'h9',icon:'💬',title:'遇到問題怎麼辦',hidden:false,body:'- 畫面右下角的 **「意見回饋」** 可以告訴我們遇到的問題或想要的功能。\n- 申請相關的疑問（為什麼沒通過、要改時間等），請直接聯絡社團幹部或管理員。'}
   ]};
 function cleanSiteHelp(b){
@@ -779,6 +780,110 @@ function cleanSiteHelp(b){
     tabLabel:String(b.tabLabel||'').trim().slice(0,12)||DEFAULT_SITE_HELP.tabLabel,
     title:String(b.title||'').trim().slice(0,40)||DEFAULT_SITE_HELP.title,
     intro:String(b.intro||'').trim().slice(0,300),steps};
+}
+
+// ── 操作紀錄：管理員的每一次「變更」都記一筆（時間、做了什麼、IP、裝置）。因為共用同一個帳號，只能追到裝置，追不到人。──
+const AUDIT_MAX=2000;
+const AUDIT_STATE_LABEL={members:'社員資料',equipment:'器材資料',emailSettings:'Email 設定',placeholders:'表單提示文字',locations:'存放位置',catOrder:'器材分類順序',uiPrefs:'介面偏好'};
+const AUDIT_RULES=[
+  ['PUT',/^\/api\/admin\/state\/[^/]+$/,null],
+  ['POST',/^\/api\/admin\/records\/[^/]+\/approve$/,'核准借用申請'],
+  ['POST',/^\/api\/admin\/records\/[^/]+\/reject$/,'駁回借用申請'],
+  ['POST',/^\/api\/admin\/records\/[^/]+\/return$/,'登記歸還'],
+  ['POST',/^\/api\/admin\/records\/[^/]+\/return-item$/,'登記單項歸還'],
+  ['PATCH',/^\/api\/admin\/records\/[^/]+\/cards$/,'指派記憶卡'],
+  ['PATCH',/^\/api\/admin\/records\/[^/]+\/equipment$/,'修改借用紀錄的器材'],
+  ['PUT',/^\/api\/admin\/records\/[^/]+$/,'編輯借用紀錄'],
+  ['DELETE',/^\/api\/admin\/records\/[^/]+$/,'刪除借用紀錄'],
+  ['POST',/^\/api\/admin\/records-order$/,'調整借用紀錄順序'],
+  ['POST',/^\/api\/admin\/password$/,'修改管理員密碼'],
+  ['POST',/^\/api\/admin\/locations\/rename$/,'重新命名存放位置'],
+  ['POST',/^\/api\/admin\/locations\/delete$/,'刪除存放位置'],
+  ['POST',/^\/api\/admin\/equipment-types(\/rename)?$/,'新增／重新命名器材分類'],
+  ['DELETE',/^\/api\/admin\/equipment-types\//,'刪除器材分類'],
+  ['POST',/^\/api\/admin\/categories(-order)?$/,'新增／排序借用類別'],
+  ['PUT',/^\/api\/admin\/categories\//,'修改借用類別'],
+  ['DELETE',/^\/api\/admin\/categories\//,'刪除借用類別'],
+  ['POST',/^\/api\/admin\/members$/,'新增社員'],
+  ['POST',/^\/api\/admin\/members\/import$/,'匯入社員'],
+  ['PUT',/^\/api\/admin\/members\/[^/]+$/,'編輯社員'],
+  ['DELETE',/^\/api\/admin\/members\/[^/]+$/,'刪除社員'],
+  ['POST',/^\/api\/admin\/members\/[^/]+\/(semester|log-reason|officer|task-count|redeemed|redeem)$/,'修改社員狀態／場次'],
+  ['POST',/^\/api\/admin\/(redeem-threshold|backfill-redeem|redeem-audit|quick-mark)$/,'兌換／場次相關操作'],
+  ['POST',/^\/api\/admin\/semesters\//,'學期操作'],
+  ['POST',/^\/api\/admin\/guide\//,'編輯器材教學'],
+  ['DELETE',/^\/api\/admin\/guide\//,'刪除教學文章'],
+  ['POST',/^\/api\/admin\/feedback\//,'處理回饋'],
+  ['DELETE',/^\/api\/admin\/feedback\//,'刪除回饋'],
+  ['PUT',/^\/api\/admin\/feedback-settings$/,'修改回饋設定'],
+  ['PUT',/^\/api\/admin\/site-help$/,'修改借用端使用說明'],
+  ['POST',/^\/api\/admin\/site-help\/reset$/,'還原借用端使用說明'],
+  ['PUT',/^\/api\/admin\/bundles$/,'修改借用套組'],
+  ['POST',/^\/api\/admin\/import-legacy$/,'匯入舊資料'],
+];
+function auditIp(req){return String(req.headers['x-forwarded-for']||(req.socket&&req.socket.remoteAddress)||'').split(',')[0].trim().slice(0,45);}
+function auditDevice(req){
+  const ua=String(req.headers['user-agent']||'');
+  const os=/iPhone|iPad/.test(ua)?'iPhone/iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac OS X|Macintosh/.test(ua)?'Mac':/Linux/.test(ua)?'Linux':'其他';
+  const br=/Edg\//.test(ua)?'Edge':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':/Firefox\//.test(ua)?'Firefox':'瀏覽器';
+  return os+' '+br;
+}
+function auditPush(req,label,detail){
+  if(!Array.isArray(db.auditLog))db.auditLog=[];
+  const e={id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:new Date().toISOString(),ip:auditIp(req),dev:auditDevice(req),label:String(label).slice(0,60),detail:String(detail||'').slice(0,300)};
+  db.auditLog.push(e);
+  if(db.auditLog.length>AUDIT_MAX)db.auditLog.splice(0,db.auditLog.length-AUDIT_MAX);
+  return e;
+}
+// 在管理員「變更」請求執行前先記一筆（讓該請求自己的 writeDB 一併存檔）；若最後失敗（4xx/5xx）就移除。
+function auditBegin(req,res,m,p){
+  if(m==='GET'||!p.startsWith('/api/admin/'))return;
+  if(p==='/api/admin/login'||p==='/api/admin/logout'||p==='/api/admin/check'||p.startsWith('/api/admin/forgot')||p.startsWith('/api/admin/verify-reset')||p.startsWith('/api/admin/reset-password'))return;
+  if(!isAdmin(req))return;
+  const rule=AUDIT_RULES.find(([mm,re])=>mm===m&&re.test(p));
+  if(!rule)return;
+  let label=rule[2],detail='';
+  const seg=p.split('/');
+  if(!label){const k=decodeURIComponent(seg[4]||'');if(k==='uiPrefs')return;label='修改'+(AUDIT_STATE_LABEL[k]||k);}
+  if(/^\/api\/admin\/records\/[^/]+/.test(p)){
+    const r=(db.records||[]).find(x=>x.id===seg[4]);
+    if(r)detail=`${r.name||''}（${(r.equipment||[]).map(e=>e.name+'×'+e.qty).join('、').slice(0,120)}）`;
+  }else if(/^\/api\/admin\/members\/[^/]+/.test(p)&&seg[4]!=='import'){
+    const mm=(db.members||[]).find(x=>x.id===seg[4]);if(mm)detail=mm.name||'';
+  }
+  const e=auditPush(req,label,detail);
+  req._audit=e;
+  res.on('finish',()=>{
+    if(res.statusCode>=400&&Array.isArray(db.auditLog)){const i=db.auditLog.indexOf(e);if(i>=0)db.auditLog.splice(i,1);}
+  });
+}
+function auditDiff(key,oldV,newV){
+  try{
+    if(Array.isArray(oldV)&&Array.isArray(newV)&&newV.every(x=>x&&typeof x==='object')&&oldV.every(x=>x&&typeof x==='object')){
+      const nm=x=>String(x.name||x.id||'?');
+      const om=new Map(oldV.map(x=>[x.id,x])),nmap=new Map(newV.map(x=>[x.id,x]));
+      const added=newV.filter(x=>!om.has(x.id)).map(nm),removed=oldV.filter(x=>!nmap.has(x.id)).map(nm);
+      const changed=newV.filter(x=>om.has(x.id)&&JSON.stringify(om.get(x.id))!==JSON.stringify(x)).map(nm);
+      const parts=[];
+      if(added.length)parts.push('新增 '+added.slice(0,5).join('、')+(added.length>5?`…等${added.length}筆`:''));
+      if(removed.length)parts.push('刪除 '+removed.slice(0,5).join('、')+(removed.length>5?`…等${removed.length}筆`:''));
+      if(changed.length)parts.push('修改 '+changed.slice(0,5).join('、')+(changed.length>5?`…等${changed.length}筆`:''));
+      return parts.join('；')||'內容沒有變動';
+    }
+  }catch{}
+  return '';
+}
+
+// ── 借用套組（一鍵加入一整組器材）：只存在 db.bundles，後台編輯；不會動到器材本身 ──
+function cleanBundles(v){
+  return (Array.isArray(v)?v:[]).slice(0,30).map((b,i)=>({
+    id:String(b&&b.id||('b'+Date.now().toString(36)+i)).replace(/[^\w-]/g,'').slice(0,24)||('b'+i),
+    name:String(b&&b.name||'').trim().slice(0,20),
+    icon:String(b&&b.icon||'').trim().slice(0,4),
+    desc:String(b&&b.desc||'').trim().slice(0,80),
+    hidden:!!(b&&b.hidden),
+    items:(Array.isArray(b&&b.items)?b.items:[]).slice(0,40).map(it=>({id:String(it&&it.id||'').slice(0,64),qty:Math.max(1,Math.min(99,parseInt(it&&it.qty)||1))})).filter(it=>it.id)
+  })).filter(b=>b.name);
 }
 function getSiteHelp(){return db.siteHelp?cleanSiteHelp(db.siteHelp):JSON.parse(JSON.stringify(DEFAULT_SITE_HELP));}
 
@@ -853,6 +958,7 @@ function readDB(){
     if(d.emailSettings.approveTemplateId===undefined) d.emailSettings.approveTemplateId='';
     if(!d.resetTokens) d.resetTokens={};
     if(!Array.isArray(d.feedback)) d.feedback=[];
+    if(!Array.isArray(d.auditLog)) d.auditLog=[];
     if(!d.guide) d.guide=defaultGuide();   // 只在不存在時建立；預設的範本文章為「草稿」，不會公開
     else if((d.guide.seedRev||1)<7){
       // 範本升級：只新增「從未提供過、也沒被刪除過」的範本；未編輯過（updatedAt 為空）的舊範本才會被更新成附圖版本。
@@ -1274,11 +1380,14 @@ const server=http.createServer(async(req,res)=>{
   try{
     const u=new URL(req.url,'http://localhost');
     const p=u.pathname,m=req.method;
+    auditBegin(req,res,m,p);
 
     // ── Static ──
     if(m==='GET'&&(p==='/'||p==='/index.html'))return fs.createReadStream(path.join(ROOT,'index.html')).pipe(res);
     if(m==='GET'&&(p==='/guide'||p==='/guide.html'))return fs.createReadStream(path.join(ROOT,'guide.html')).pipe(res);
     if(m==='GET'&&p==='/admin')return fs.createReadStream(path.join(ROOT,'admin.html')).pipe(res);
+    if(m==='GET'&&p==='/manifest.webmanifest'){res.writeHead(200,{'Content-Type':'application/manifest+json; charset=utf-8','Cache-Control':'no-cache'});return fs.createReadStream(path.join(ROOT,'pwa','manifest.webmanifest')).pipe(res);}
+    if(m==='GET'&&p==='/sw.js'){res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-cache','Service-Worker-Allowed':'/'});return fs.createReadStream(path.join(ROOT,'pwa','sw.js')).pipe(res);}
     if(m==='GET'&&p==='/api/health')return json(res,200,{ok:true,records:db.records.length,members:db.members.length,equipment:db.equipment.length});
 
     // ── Public placeholders ──
@@ -1348,6 +1457,45 @@ const server=http.createServer(async(req,res)=>{
       return json(res,200,{ok:true,help:getSiteHelp()});
     }
 
+
+    // ── Public: 借用套組（不含被隱藏的）──
+    if(m==='GET'&&p==='/api/bundles'){
+      return json(res,200,{bundles:cleanBundles(db.bundles).filter(b=>!b.hidden&&b.items.length)});
+    }
+    // ── Admin: 借用套組編輯（只動 db.bundles）──
+    if(m==='GET'&&p==='/api/admin/bundles'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      return json(res,200,{bundles:cleanBundles(db.bundles)});
+    }
+    if(m==='PUT'&&p==='/api/admin/bundles'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=(await bodyJSON(req)).value;
+      if(!Array.isArray(b))return json(res,400,{error:'格式錯誤'});
+      db.bundles=cleanBundles(b);
+      writeDB(db);
+      return json(res,200,{ok:true,bundles:db.bundles});
+    }
+    // ── Admin: 操作紀錄（只能看，不能刪）──
+    if(m==='GET'&&p==='/api/admin/audit'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const lim=Math.max(1,Math.min(500,parseInt(u.searchParams.get('limit'))||200));
+      const all=(db.auditLog||[]);
+      return json(res,200,{total:all.length,max:AUDIT_MAX,items:all.slice(-lim).reverse()});
+    }
+    // ── Member: 申請人自己取消「審核中」的申請（需姓名＋學號＋電話都符合）──
+    if(m==='POST'&&p==='/api/member/cancel'){
+      const b=await bodyJSON(req);
+      const name=String(b.name||'').trim(),sid=String(b.sid||'').trim(),phone=String(b.phone||'').trim(),id=String(b.id||'');
+      const rec=(db.records||[]).find(r=>r.id===id);
+      if(!rec||rec.name!==name||rec.sid!==sid||rec.phone!==phone)return json(res,404,{error:'找不到這筆申請'});
+      if(rec.status!=='pending')return json(res,400,{error:'這筆申請已經處理過，無法自行取消，請聯絡管理員'});
+      refundRedeem(rec);
+      rec.status='rejected';rec.rejectedAt=new Date().toISOString();rec.cancelledByUser=true;rec.cancelledAt=rec.rejectedAt;
+      auditPush(req,'申請人自行取消申請',`${rec.name}（${(rec.equipment||[]).map(e=>e.name+'×'+e.qty).join('、').slice(0,120)}）`);
+      writeDB(db);
+      return json(res,200,{ok:true});
+    }
+
     // ── Public: 意見回饋設定與送出 ──
     if(m==='GET'&&p==='/api/feedback-config')return json(res,200,getFeedbackSettings());
     if(m==='POST'&&p==='/api/feedback'){
@@ -1398,7 +1546,8 @@ const server=http.createServer(async(req,res)=>{
     // ── Admin login ──
     if(m==='POST'&&p==='/api/admin/login'){
       const b=await bodyJSON(req);
-      if(!verifyPw(String(b.password||''),db.password))return json(res,401,{error:'密碼錯誤'});
+      if(!verifyPw(String(b.password||''),db.password)){auditPush(req,'登入失敗','密碼錯誤');return json(res,401,{error:'密碼錯誤'});}
+      auditPush(req,'管理員登入','');writeDB(db);
       setSession(res);return json(res,200,{ok:true});
     }
 
@@ -1474,6 +1623,7 @@ const server=http.createServer(async(req,res)=>{
       const allowed=['members','equipment','emailSettings','placeholders','locations','catOrder','uiPrefs'];
       if(key==='uiPrefs'&&(typeof b.value!=='object'||b.value===null||Array.isArray(b.value)))return json(res,400,{error:'格式錯誤'});
       if(!allowed.includes(key))return json(res,400,{error:'不允許的欄位'});
+      if(req._audit){req._audit.detail=auditDiff(key,db[key],b.value);if(req._audit.detail==='內容沒有變動'){const i=db.auditLog.indexOf(req._audit);if(i>=0)db.auditLog.splice(i,1);}}
       db[key]=b.value;writeDB(db);return json(res,200,{ok:true});
     }
 
@@ -2580,6 +2730,7 @@ const server=http.createServer(async(req,res)=>{
       const MIME={'.html':'text/html; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif'};
       let fp=null;
       if(/^\/(index|admin|guide)\.html$/.test(p))fp=path.join(ROOT,p);
+      else if(/^\/pwa\/[\w.-]+\.png$/.test(p))fp=path.join(ROOT,p);
       else if(/^\/guide-img\/[\w.-]+\.(svg|png|jpe?g|webp|gif)$/i.test(p))fp=path.join(ROOT,p);
       else if(/^\/guide-uploads\/[\w.-]+\.(png|jpe?g|webp|gif)$/i.test(p))fp=path.join(DATA_DIR,p);
       if(fp&&fs.existsSync(fp)&&fs.statSync(fp).isFile()){

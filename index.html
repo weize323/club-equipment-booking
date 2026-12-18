@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>器材借用｜申請查詢</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="器材借用">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/pwa/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/pwa/icon-192.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,-apple-system,sans-serif;background:#f0f4ff;color:#1a1a1a;font-size:14px;min-height:100vh}
@@ -121,6 +129,19 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 #fb-fab{box-shadow:0 6px 18px rgba(29,78,216,.35);bottom:88px}
 #fb-bg{backdrop-filter:blur(3px)}
 #fb-box{border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.3)}
+/* 套組 / 取消申請 */
+.bundles{margin:2px 0 12px}
+.bundle-label{font-size:12px;font-weight:700;color:#64748b;margin-bottom:6px}
+.bundle-row{display:flex;gap:8px;flex-wrap:wrap}
+.bundle-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #c7d2fe;background:#eef2ff;border-radius:12px;padding:7px 12px 7px 9px;cursor:pointer;font-family:inherit;text-align:left;transition:background .15s,border-color .15s;width:auto}
+.bundle-chip:hover{background:#e0e7ff;border-color:#818cf8}
+.bundle-chip .bi{font-size:20px;line-height:1}
+.bundle-chip .bt{display:flex;flex-direction:column;line-height:1.3}
+.bundle-chip b{font-size:13px;color:#1e1b4b}.bundle-chip small{font-size:11px;color:#6366f1}
+.bundle-msg{margin-top:8px;font-size:12px;line-height:1.7;border-radius:8px;padding:8px 10px;background:#f1f5f9;color:#334155}
+.bundle-msg.ok{background:#ecfdf5;color:#065f46}.bundle-msg.warn{background:#fffbeb;color:#92400e}
+.btn-cancel-rec{border:1px solid #fca5a5;background:#fff;color:#dc2626;border-radius:8px;padding:4px 12px;font-size:12px;cursor:pointer;font-family:inherit;width:auto}
+.btn-cancel-rec:hover{background:#fef2f2}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* 使用說明 */
 .help-hint{align-items:center;justify-content:space-between;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1e3a8a}
@@ -205,6 +226,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
     <div class="card">
       <div class="card-title"><span class="step-n">3</span>選擇器材</div>
       <div class="time-banner" id="ub-time-reminder">⏱ 請先填寫借用時間，系統將顯示該時段可借狀態</div>
+      <div id="ub-bundles" class="bundles" style="display:none"></div>
       <input class="search-box" type="text" id="ub-eq-search" placeholder="搜尋器材名稱..." oninput="renderUEqList()">
       <div class="cat-tabs" id="ub-cat-tabs">
         <button class="cat-tab active" onclick="filterUEqCat('all',this)">全部</button>
@@ -234,7 +256,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
   <div id="help-area" style="display:none">
     <div class="help-hero"><h3 id="help-title"></h3><p id="help-intro"></p></div>
     <div id="help-list"></div>
-    <div style="text-align:center;margin-top:6px"><button class="btn btn-primary" style="width:auto;padding:10px 26px" onclick="switchSection('borrow')">開始申請借用</button></div>
+    <div style="text-align:center;margin-top:6px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" style="width:auto;padding:10px 26px" onclick="switchSection('borrow')">開始申請借用</button><button class="btn btn-outline" id="install-btn" style="width:auto;padding:10px 20px;display:none" onclick="doInstallApp()">📲 安裝到手機主畫面</button></div>
   </div>
 
   <!-- 查詢 -->
@@ -348,6 +370,7 @@ async function loadPublicState(){
   pubCategories=d.categories||[];
   renderUCatDropdown();
   renderUEqTypeTabs();
+  renderUBundles();
   applyPlaceholders();
   setUDefaultTimes();
   renderUEqList();
@@ -464,7 +487,7 @@ function showResults(){
       const eqHtml2=eqHtml+(pairLine.length?`<div style="font-size:11px;color:#3730a3;margin-top:2px">🔭 搭配：${pairLine.join('、')}</div>`:'');
       return`<div class="rec-card">
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
-          ${catBadgeHtml(r.cat)}${statusBadge(cs)}
+          ${catBadgeHtml(r.cat)}${(cs==='rejected'&&r.cancelledByUser)?'<span class="badge" style="background:#f1f5f9;color:#475569">已取消</span>':statusBadge(cs)}
           ${r.taskName?`<span style="font-size:11px;color:#374151;font-weight:500">${r.taskName}</span>`:''}
           <span style="font-size:11px;color:#94a3b8">${fmtDate(r.createdAt)}</span>
         </div>
@@ -472,7 +495,7 @@ function showResults(){
         <div class="info-row"><span class="info-label">借出</span><span>${fmtDate(r.start)}</span></div>
         <div class="info-row"><span class="info-label">歸還</span><span>${fmtDate(r.end)}</span></div>
         ${r.note?`<div class="info-row"><span class="info-label">備註</span><span>${r.note}</span></div>`:''}
-        ${cs==='pending'?'<div style="font-size:11px;color:#f57f17;margin-top:6px">⏳ 審核中，通過後 Email 通知</div>':''}${cs==='rejected'?'<div style="font-size:11px;color:#b91c1c;margin-top:6px">✖ 此申請未通過，如有疑問請洽管理員</div>':''}
+        ${cs==='pending'?`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><span style="font-size:11px;color:#f57f17">⏳ 審核中，通過後 Email 通知</span><button type="button" class="btn-cancel-rec" onclick="cancelMyRecord('${r.id}')">取消申請</button></div>`:''}${cs==='rejected'?(r.cancelledByUser?'<div style="font-size:11px;color:#64748b;margin-top:6px">你已取消這筆申請，器材時段已釋出</div>':'<div style="font-size:11px;color:#b91c1c;margin-top:6px">✖ 此申請未通過，如有疑問請洽管理員</div>'):''}
       </div>`;
     }).join('');
   }
@@ -998,9 +1021,82 @@ function renderHelp(){
     <div class="help-body">${helpBodyHtml(s.body)}</div></details>`).join('');
 }
 
+// ── 取消自己「審核中」的申請（需已驗證身分；伺服器會再驗證一次姓名＋學號＋電話）──
+async function cancelMyRecord(id){
+  if(!verifiedUser)return;
+  if(!confirm('確定要取消這筆申請嗎？\n取消後器材時段會釋出，無法復原（需要的話可以重新申請）。'))return;
+  try{
+    await cloudJson('/api/member/cancel',{method:'POST',body:JSON.stringify({id,name:verifiedUser.name,sid:verifiedUser.sid,phone:verifiedUser.phone})});
+    pubRecords.forEach(r=>{if(r.id===id){r.status='rejected';r.cancelledByUser=true;}});
+    showResults();
+    loadPublicState();
+  }catch(e){alert('取消失敗：'+(e.message||'請稍後再試'));}
+}
+
+// ── 借用套組：一鍵把一整組器材加入「已選器材」（套組內容由後台設定）──
+let pubBundles=[];
+async function loadBundles(){
+  try{const d=await cloudJson('/api/bundles');pubBundles=d.bundles||[];}catch{pubBundles=[];}
+  renderUBundles();
+}
+function renderUBundles(){
+  const el=document.getElementById('ub-bundles');if(!el)return;
+  const list=pubBundles.filter(b=>b.items.some(it=>pubEquipment.some(e=>e.id===it.id)));
+  if(!list.length){el.style.display='none';return;}
+  el.style.display='block';
+  el.innerHTML=`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>{
+    const n=b.items.filter(it=>pubEquipment.some(e=>e.id===it.id)).length;
+    return`<button type="button" class="bundle-chip" onclick="uApplyBundle('${b.id}')" title="${helpEsc(b.desc||'')}"><span class="bi">${helpEsc(b.icon||'🧰')}</span><span class="bt"><b>${helpEsc(b.name)}</b><small>${n} 項${b.desc?'・'+helpEsc(b.desc):''}</small></span></button>`;
+  }).join('')}</div><div id="ub-bundle-msg" class="bundle-msg" style="display:none"></div>`;
+}
+function uApplyBundle(bid){
+  const b=pubBundles.find(x=>x.id===bid);if(!b)return;
+  const msg=document.getElementById('ub-bundle-msg');
+  const show=(html,kind)=>{msg.className='bundle-msg '+(kind||'');msg.innerHTML=html;msg.style.display='block';};
+  const cat=document.getElementById('ub-cat').value;
+  if(!cat){show('請先選擇上面的「借用類別」，再按套組。','warn');return;}
+  const start=document.getElementById('ub-start').value,end=document.getElementById('ub-end').value;
+  const hasTime=start&&end&&new Date(end)>new Date(start);
+  const effectiveCat=(cat==='personal'&&isCurrentUserOfficer())?'task':cat;
+  const okAllow=e=>{
+    if(e.eqStatus==='disabled'||e.eqStatus==='lost')return false;
+    if(effectiveCat==='task'&&cat==='personal')return(e.allow||[]).includes('personal')||(e.allow||[]).includes('task');
+    return(e.allow||[]).includes(effectiveCat);
+  };
+  const added=[],skipped=[];
+  b.items.forEach(it=>{
+    const e=pubEquipment.find(x=>x.id===it.id);if(!e)return;
+    if(!okAllow(e)){skipped.push(e.name+'（這個借用類別不能借）');return;}
+    const usable=(e.usableQty!=null?e.usableQty:e.qty);
+    const avail=hasTime?getUAvail(e.id,start,end):usable;
+    const cur=uSelectedEq[e.id]||0,room=Math.max(0,avail-cur),add=Math.min(it.qty,room);
+    if(add<=0){skipped.push(e.name+(hasTime?'（這個時段已被借完）':'（沒有可用數量）'));return;}
+    uSelectedEq[e.id]=cur+add;added.push(e.name+(add>1?'×'+add:''));
+    if(add<it.qty)skipped.push(e.name+`（只加了 ${add} 件，少 ${it.qty-add} 件）`);
+  });
+  renderUEqList();renderUSelected();
+  let html=added.length?`✅ 已加入「${helpEsc(b.name)}」：${helpEsc(added.join('、'))}`:`沒有加入任何器材。`;
+  if(skipped.length)html+=`<br>⚠ 沒加到：${helpEsc(skipped.join('、'))}`;
+  if(added.length&&!hasTime)html+=`<br>⏱ 你還沒填借用時間，填好後請再確認每項器材是否可借。`;
+  show(html,added.length?(skipped.length?'warn':'ok'):'warn');
+}
+
+// ── 安裝成手機 App（Android 可一鍵；iPhone 要用「分享 → 加入主畫面」）──
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;const b=document.getElementById('install-btn');if(b)b.style.display='';});
+window.addEventListener('appinstalled',()=>{deferredInstall=null;const b=document.getElementById('install-btn');if(b)b.style.display='none';});
+async function doInstallApp(){
+  if(!deferredInstall)return;
+  deferredInstall.prompt();
+  try{await deferredInstall.userChoice;}catch{}
+  deferredInstall=null;const b=document.getElementById('install-btn');if(b)b.style.display='none';
+}
+if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js').catch(()=>{});});
+
 // Init
 loadPublicState().then(()=>{if(siteHelp&&document.getElementById('help-area').style.display!=='none')renderHelp();});
 loadSiteHelp();
+loadBundles();
 </script>
 <button type="button" id="fb-fab" onclick="openFeedback()">💬 意見回饋</button>
 <div id="fb-bg" onclick="if(event.target===this)closeFeedback()"><div id="fb-box">
