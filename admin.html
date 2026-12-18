@@ -265,6 +265,22 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 /* 表單：欄位間距稍微放鬆，標籤不再貼著上一個欄位 */
 #page-borrow label:not([style*="flex"]){margin-top:14px;margin-bottom:4px}
 #page-borrow label:first-child{margin-top:0}
+/* 新增借用：步驟徽章、欄位間距、固定送出列 */
+.step-n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:700;margin-right:8px;vertical-align:1px}
+.step-n.alt{background:#94a3b8}
+.opt-tag{margin-left:8px;font-size:11px;font-weight:500;color:#94a3b8;background:#f1f5f9;border-radius:99px;padding:1px 8px}
+#page-borrow .card > .inline-form{margin-top:14px!important}
+#page-borrow .card > .card-title + .inline-form{margin-top:0!important}
+#page-borrow .inline-form label:first-child{margin-top:0}
+#page-borrow .time-reminder{border-left:4px solid #facc15;border-radius:8px;background:#fffbeb;border-color:#fde68a;border-left-color:#facc15}
+#page-borrow textarea{min-height:64px}
+#page-borrow #task-name-wrap > label{margin-top:14px}
+.submit-bar{position:sticky;bottom:0;z-index:5;margin-top:14px;padding:12px 14px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:0 -4px 18px rgba(15,23,42,.08);display:flex;align-items:center;gap:14px}
+.submit-sum{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600;color:#64748b}
+.submit-sum .has{color:var(--accent-d)}
+.submit-sum .text-muted{font-size:11px;font-weight:400}
+.submit-bar .btn-primary{width:auto;padding:10px 22px;font-size:14px;white-space:nowrap}
+@media(max-width:560px){.submit-bar{flex-direction:column;align-items:stretch}.submit-bar .btn-primary{width:100%}}
 #page-borrow .card .card-title{font-size:15px}
 .eq-item{padding:9px 2px}
 .eq-name{font-size:14px}
@@ -425,7 +441,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
   <div class="grid-2">
     <div>
       <div class="card">
-        <div class="card-title">① 借用人資訊</div>
+        <div class="card-title"><span class="step-n">1</span>借用人資訊</div>
         <label>姓名 *</label>
         <input type="text" id="b-name" placeholder="輸入姓名" list="b-name-list" autocomplete="off" onfocus="refreshMemberDatalist()" oninput="onNameInput(this.value)">
         <datalist id="b-name-list"></datalist>
@@ -466,18 +482,18 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
         </div>
       </div>
       <div class="card">
-        <div class="card-title">② 先填時間，再選器材</div>
+        <div class="card-title"><span class="step-n">2</span>先填時間，再選器材</div>
         <div class="inline-form" style="margin-top:0">
           <div><label>借出日期時間 *</label><input type="datetime-local" id="b-start" onchange="onTimeChange()"></div>
           <div><label>預計歸還日期時間 *</label><input type="datetime-local" id="b-end" onchange="onTimeChange()"></div>
         </div>
         <div class="err" id="err-time">請選擇正確的借用時間</div>
       </div>
-      <div class="card"><label>備註</label><textarea id="b-note" rows="2" style="resize:vertical"></textarea></div>
+      <div class="card"><div class="card-title"><span class="step-n alt">4</span>備註<span class="opt-tag">選填</span></div><textarea id="b-note" rows="2" style="resize:vertical" placeholder="例：需要備用電池、想借三腳架一起用…"></textarea></div>
     </div>
     <div>
       <div class="card">
-        <div class="card-title">③ 選擇器材</div>
+        <div class="card-title"><span class="step-n">3</span>選擇器材</div>
         <div class="time-reminder" id="time-reminder">⏱ 請先填寫借用時間，系統將顯示該時段可借狀態</div>
         <input class="search-box" type="text" id="eq-search" placeholder="搜尋器材名稱..." oninput="renderEqList()">
         <div class="cat-tabs" id="eq-cat-tabs">
@@ -485,7 +501,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
         </div>
         <div class="conflict-banner" id="conflict-banner"></div>
         <div class="err" id="err-eq" style="margin-bottom:6px">請至少選擇一項器材</div>
-        <div id="eq-list" style="max-height:420px;overflow-y:auto"></div>
+        <div id="eq-list" style="max-height:min(520px,calc(100vh - 340px));min-height:200px;overflow-y:auto"></div>
       </div>
       <div class="card" id="selected-card" style="display:none">
         <div class="card-title">已選器材</div>
@@ -495,8 +511,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
           <div id="card-assign-list"></div>
         </div>
       </div>
-      <button class="btn btn-primary w-full" onclick="submitBorrow()" style="margin-bottom:4px">送出借用申請（審核中）</button>
-      <p class="text-muted" style="text-align:center">時段有衝突時仍可送出，由管理員決定是否核准</p>
+      <div class="submit-bar">
+        <div class="submit-sum"><span id="borrow-count">尚未選擇器材</span><span class="text-muted">時段有衝突時仍可送出，由管理員決定是否核准</span></div>
+        <button class="btn btn-primary" onclick="submitBorrow()">送出借用申請（審核中）</button>
+      </div>
     </div>
   </div>
 </div>
@@ -2485,6 +2503,8 @@ function renderSelected(){
   reconcilePairs();
   const ids=Object.keys(selectedEq);
   const card=document.getElementById('selected-card');
+  const cnt=document.getElementById('borrow-count');
+  if(cnt){const n=ids.reduce((s,i)=>s+(+selectedEq[i]||0),0);cnt.textContent=ids.length?`已選 ${ids.length} 項器材（共 ${n} 件）`:'尚未選擇器材';cnt.classList.toggle('has',!!ids.length);}
   if(!ids.length){card.style.display='none';return;}
   card.style.display='block';
   document.getElementById('selected-list').innerHTML=ids.map(id=>{
