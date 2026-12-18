@@ -148,6 +148,22 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 .ui-row{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed #f1f5f9}
 .ui-row input[type=text]{padding:5px 8px;font-size:13px}.ui-row .ic{width:54px;flex:0 0 54px;text-align:center}.ui-row .lb{flex:1;min-width:90px}
 .ui-row label{margin:0;font-size:12px;color:#4b5563;display:flex;gap:4px;align-items:center;white-space:nowrap}.ui-row label input{width:auto}
+/* 設定：位置／財產歸屬 */
+.set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;max-width:1040px;align-items:start}
+.set-card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.set-card h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}.set-card h3 small{font-weight:400;font-size:12px;color:#9ca3af}
+.set-card .set-sub{font-size:12px;color:#6b7280;margin:6px 0 12px;line-height:1.6}
+.opt-add{display:flex;gap:8px;margin-bottom:10px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px;padding:6px}
+.opt-add input{flex:1;border:none;background:transparent;padding:6px 8px;outline:none}
+.opt-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid transparent}
+.opt-row:hover{background:#f8fafc;border-color:#eef2f7}
+.opt-dot{flex:0 0 10px;height:10px;border-radius:50%}
+.opt-name{font-size:13px;font-weight:600;color:#1f2937;word-break:break-all}
+.opt-cnt{font-size:11px;background:#f1f5f9;color:#64748b;border-radius:10px;padding:1px 9px;white-space:nowrap}
+.opt-act{margin-left:auto;display:flex;gap:4px;opacity:.55;transition:opacity .12s}.opt-row:hover .opt-act,.drag-loc:hover .opt-act{opacity:1}
+.ib{border:1px solid #e5e7eb;background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer;font-size:12px;font-family:inherit;color:#374151}.ib:hover{background:#f3f4f6}.ib.dn{color:#dc2626}.ib.dn:hover{background:#fef2f2;border-color:#fecaca}
+.opt-empty{border:1.5px dashed #d1d5db;border-radius:10px;padding:18px;text-align:center;font-size:12px;color:#9ca3af}
+.set-card .drag-loc{border-radius:10px;padding:8px 10px;border:1px solid transparent;border-bottom:none!important}.set-card .drag-loc:hover{background:#f8fafc;border-color:#eef2f7}
 /* 器材教學頁 */
 .gd-link{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
 .gd-link input{flex:1;min-width:200px;padding:5px 9px;font-size:12px;background:#f9fafb}
@@ -694,23 +710,19 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
     </div>
   </div>
   <div id="setting-location" style="display:none">
-    <div class="card" style="max-width:520px">
-      <div class="card-title">位置管理</div>
-      <p class="text-muted" style="margin-bottom:12px">☰ 拖曳可調整順序。編輯位置名稱時，所有使用該位置的器材會自動同步更新。</p>
-      <div style="display:flex;gap:8px;margin-bottom:12px">
-        <input type="text" id="new-loc-input" placeholder="輸入新位置名稱" style="flex:1">
-        <button class="btn btn-primary btn-sm" onclick="addLocation()" style="padding:7px 14px">新增</button>
-      </div>
+    <div class="set-grid">
+    <div class="set-card">
+      <h3>📍 位置管理 <small id="loc-count"></small></h3>
+      <div class="set-sub">☰ 拖曳可調整順序。改位置名稱時，所有使用該位置的器材會自動同步更新。</div>
+      <div class="opt-add"><input type="text" id="new-loc-input" placeholder="輸入新位置名稱，按 Enter 或「新增」" onkeydown="if(event.key==='Enter')addLocation()"><button class="btn btn-primary btn-sm" onclick="addLocation()" style="padding:6px 14px">＋ 新增</button></div>
       <div id="location-list"></div>
     </div>
-    <div class="card" style="max-width:520px;margin-top:14px">
-      <div class="card-title">財產歸屬選項</div>
-      <p class="text-muted" style="margin-bottom:12px">新增／編輯器材時「財產歸屬」可從這裡的選項挑選。已被器材使用的歸屬會自動列出，不會消失。</p>
-      <div style="display:flex;gap:8px;margin-bottom:12px">
-        <input type="text" id="new-own-input" placeholder="輸入新的歸屬（例：社團、林○○）" style="flex:1" onkeydown="if(event.key==='Enter')addOwnerOpt()">
-        <button class="btn btn-primary btn-sm" onclick="addOwnerOpt()" style="padding:7px 14px">新增</button>
-      </div>
+    <div class="set-card">
+      <h3>🏷️ 財產歸屬選項 <small id="own-count"></small></h3>
+      <div class="set-sub">新增／編輯器材時，「財產歸屬」從這裡的選項挑選。已被器材使用的歸屬會自動列出。改名會同步更新所有器材。</div>
+      <div class="opt-add"><input type="text" id="new-own-input" placeholder="輸入新的歸屬（例：課活、通識），按 Enter" onkeydown="if(event.key==='Enter')addOwnerOpt()"><button class="btn btn-primary btn-sm" onclick="addOwnerOpt()" style="padding:6px 14px">＋ 新增</button></div>
       <div id="owner-list"></div>
+    </div>
     </div>
   </div>
   <div id="setting-placeholder" style="display:none">
@@ -3550,9 +3562,11 @@ function renderOwnerList(){
   const saved=Array.isArray(uiPrefs.ownerships)?uiPrefs.ownerships:[];
   const used={};equipment.forEach(e=>{if(e.ownership)used[e.ownership]=(used[e.ownership]||0)+1;});
   const all=ownerOptions();
-  box.innerHTML=all.length?all.map(o=>`<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f3f4f6;padding:6px 2px">
-    <span style="font-size:13px">${escHtml(o)} <span class="text-muted" style="font-size:11px">${used[o]?`（${used[o]} 件器材使用中）`:''}</span></span>
-    <span style="display:flex;gap:6px;align-items:center"><button class="btn btn-sm" data-o="${escHtml(o)}" onclick="renameOwnerOpt(this.dataset.o)">✏️ 改名</button>${saved.includes(o)?`<button class="btn btn-sm btn-danger" data-o="${escHtml(o)}" onclick="removeOwnerOpt(this.dataset.o)">移除選項</button>`:'<span class="text-muted" style="font-size:11px">自動列出</span>'}</span></div>`).join(''):'<div class="text-muted" style="font-size:12px">還沒有選項</div>';
+  const c=document.getElementById('own-count');if(c)c.textContent=all.length?`共 ${all.length} 個`:'';
+  box.innerHTML=all.length?all.map(o=>`<div class="opt-row"><span class="opt-dot" style="background:${gColor(o)[1]}"></span>
+    <span class="opt-name">${escHtml(o)}</span><span class="opt-cnt">${used[o]||0} 件器材</span>
+    <span class="opt-act"><button class="ib" data-o="${escHtml(o)}" onclick="renameOwnerOpt(this.dataset.o)" title="改名（同步更新所有器材）">✏️ 改名</button>${saved.includes(o)?`<button class="ib dn" data-o="${escHtml(o)}" onclick="removeOwnerOpt(this.dataset.o)" title="移除這個選項（不會改到器材）">移除</button>`:`<span class="text-muted" style="font-size:11px;padding:4px" title="有器材在使用，所以自動列出">自動</span>`}</span></div>`).join('')
+    :'<div class="opt-empty">還沒有選項，在上面輸入後按 Enter 新增</div>';
 }
 async function addOwnerOpt(){
   const i=document.getElementById('new-own-input');const v=i.value.trim();if(!v)return;
@@ -3794,21 +3808,24 @@ async function changePw(){
 // Locations
 let dragLocIdx=null;
 function renderLocationList(){
-  document.getElementById('location-list').innerHTML=locations.map((l,i)=>`
+  const used={};equipment.forEach(e=>{if(e.location)used[e.location]=(used[e.location]||0)+1;});
+  const c=document.getElementById('loc-count');if(c)c.textContent=locations.length?`共 ${locations.length} 個`:'';
+  document.getElementById('location-list').innerHTML=locations.length?locations.map((l,i)=>`
     <div class="drag-loc" draggable="true" data-idx="${i}"
       ondragstart="locDragStart(event,${i})" ondragover="locDragOver(event,${i})"
       ondrop="locDragDrop(event,${i})" ondragleave="locDragLeave(event)"
-      style="justify-content:space-between;border-bottom:1px solid #f3f4f6">
-      <div style="display:flex;align-items:center;gap:8px;flex:1">
-        <span class="drag-handle">☰</span>
-        <span id="loc-display-${i}" style="font-size:13px">${l}</span>
-        <input id="loc-edit-${i}" type="text" value="${l}" style="display:none;font-size:13px;padding:3px 6px;flex:1;max-width:200px">
+      style="justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:10px;flex:1">
+        <span class="drag-handle">☰</span><span class="opt-dot" style="background:${gColor(l)[1]}"></span>
+        <span id="loc-display-${i}" class="opt-name">${escHtml(l)}</span>
+        <input id="loc-edit-${i}" type="text" value="${escHtml(l)}" style="display:none;font-size:13px;padding:3px 6px;flex:1;max-width:200px">
+        <span class="opt-cnt">${used[l]||0} 件器材</span>
       </div>
-      <div style="display:flex;gap:5px">
-        <button class="btn btn-sm" id="loc-editbtn-${i}" onclick="toggleLocEdit(${i})">編輯</button>
-        <button class="btn btn-sm btn-danger" onclick="removeLocation(${i})">刪除</button>
+      <div class="opt-act">
+        <button class="ib" id="loc-editbtn-${i}" onclick="toggleLocEdit(${i})">✏️ 編輯</button>
+        <button class="ib dn" onclick="removeLocation(${i})">刪除</button>
       </div>
-    </div>`).join('');
+    </div>`).join(''):'<div class="opt-empty">還沒有位置，在上面輸入後按 Enter 新增</div>';
 }
 function toggleLocEdit(i){
   const disp=document.getElementById('loc-display-'+i);
