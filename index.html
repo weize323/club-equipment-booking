@@ -272,7 +272,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
     </div>
 
     <div class="card" id="ub-selected-card" style="display:none">
-      <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">已選器材<button type="button" class="mini-btn" onclick="saveMyBundle()" title="把目前選的器材（含鏡頭搭配）存起來，下次一鍵加入；只有你這台裝置看得到">⭐ 存成我的套組</button></div>
+      <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">已選器材<button type="button" class="mini-btn" onclick="saveMyBundle()" title="把目前選的器材（含鏡頭搭配）存起來，下次一鍵加入；驗證過身分後會存到帳號，換裝置也看得到">⭐ 存成我的套組</button></div>
       <div id="ub-selected-list"></div>
       <div id="ub-card-assign-wrap" style="display:none;margin-top:10px">
         <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:6px">📇 記憶卡卡號指定</div>
@@ -505,6 +505,7 @@ async function doVerify(){
     document.getElementById('v-err').style.display='none';
     verifiedUser={name,sid,phone,isOfficer:!!(d.isOfficer)};
     verifiedInfo={isMember:!!d.isMember,taskCount:d.taskCount||0,redeemedCount:d.redeemedCount||0,T:d.redeemThreshold||pubRedeemThreshold||3,tasks:d.tasks||[],redeemUses:d.redeemUses||[]};
+    loadMyBundlesAfterVerify(d.myBundles);
     // Merge public records with private ones
     const own=d.records||[];
     const map=new Map(pubRecords.map(r=>[r.id,r]));
@@ -550,7 +551,7 @@ function showResults(){
   setResTab(resTab);
 }
 function doLogout(){
-  verifiedUser=null;verifiedInfo=null;resTab='rec';
+  verifiedUser=null;verifiedInfo=null;resTab='rec';myBServer=null;try{renderUBundles();}catch{}
   document.getElementById('verify-section').style.display='block';
   document.getElementById('result-section').style.display='none';
   ['v-name','v-sid','v-phone'].forEach(id=>document.getElementById(id).value='');
@@ -1126,24 +1127,54 @@ async function loadBundles(){
   try{const d=await cloudJson('/api/bundles');pubBundles=d.bundles||[];}catch{pubBundles=[];}
   renderUBundles();
 }
-// 我的套組：存在這支手機／瀏覽器裡（localStorage），只有自己看得到；換裝置或清除瀏覽資料就不見。
+// 我的套組：沒驗證身分時存在這支手機／瀏覽器（localStorage）；驗證身分後改存到伺服器（用姓名＋學號＋電話認人），換裝置也看得到。
 const MYB_KEY='myBundles_v1';
-function myBundles(){try{const a=JSON.parse(localStorage.getItem(MYB_KEY)||'[]');return Array.isArray(a)?a:[];}catch{return[];}}
-function setMyBundles(l){try{localStorage.setItem(MYB_KEY,JSON.stringify(l.slice(0,12)));return true;}catch{alert('無法儲存：瀏覽器不允許儲存資料（可能是無痕模式）。');return false;}}
+let myBServer=null;   // null＝尚未驗證（用本機）；陣列＝已驗證（用帳號）
+function localMyBundles(){try{const a=JSON.parse(localStorage.getItem(MYB_KEY)||'[]');return Array.isArray(a)?a:[];}catch{return[];}}
+function myBundles(){return myBServer||localMyBundles();}
+function setMyBundles(l){
+  l=l.slice(0,12);
+  if(myBServer&&verifiedUser){myBServer=l;syncMyB();return true;}
+  try{localStorage.setItem(MYB_KEY,JSON.stringify(l));return true;}catch{alert('無法儲存：瀏覽器不允許儲存資料（可能是無痕模式）。');return false;}
+}
+async function syncMyB(){
+  if(!verifiedUser)return;
+  try{const d=await cloudJson('/api/member/bundles',{method:'POST',body:JSON.stringify({name:verifiedUser.name,sid:verifiedUser.sid,phone:verifiedUser.phone,bundles:myBServer})});
+    if(d&&d.ok&&Array.isArray(d.bundles)){myBServer=d.bundles;renderUBundles();}else alert('套組沒有同步成功，請稍後再試。');}
+  catch(e){alert('目前無法連線，套組沒有同步成功，請稍後再試。');}
+}
+// 驗證身分後：載入帳號裡的套組，並詢問是否把這台裝置上的舊套組一起同步上去
+function loadMyBundlesAfterVerify(list){
+  myBServer=Array.isArray(list)?list:[];
+  const local=localMyBundles();
+  const names=new Set(myBServer.map(x=>x.name));
+  const fresh=local.filter(x=>x&&x.name&&!names.has(x.name));
+  if(fresh.length&&localStorage.getItem('myB_nosync')!=='1'){
+    const room=12-myBServer.length;
+    if(room<=0){alert('你的帳號已經有 12 個套組，這台裝置上的 '+fresh.length+' 個舊套組沒有同步。');}
+    else if(confirm('這台裝置上有 '+fresh.length+' 個「我的套組」，要同步到你的帳號嗎？\n同步後換手機也看得到。'+(fresh.length>room?'\n（帳號最多 12 個，只會同步前 '+room+' 個）':''))){
+      myBServer=myBServer.concat(fresh.slice(0,room));
+      const keep=local.filter(x=>!myBServer.some(y=>y.id===x.id));
+      try{localStorage.setItem(MYB_KEY,JSON.stringify(keep));}catch{}
+      syncMyB();
+    }else{try{localStorage.setItem('myB_nosync','1');}catch{}}
+  }
+  renderUBundles();
+}
 function saveMyBundle(){
   const ids=Object.keys(uSelectedEq);
   if(!ids.length){alert('先選好器材（和鏡頭搭配），再按「存成我的套組」。');return;}
-  const name=(prompt('幫這個套組取個名字（只有你自己看得到）：','')||'').trim().slice(0,20);
+  const name=(prompt('幫這個套組取個名字（只有你自己看得到；請勿填入個資）：','')||'').trim().slice(0,20);
   if(!name)return;
   const items=ids.map(id=>({id,qty:Math.max(0,(+uSelectedEq[id]||0)-(uAutoLens[id]||0))})).filter(it=>it.qty>0);
   const pairs=[];Object.keys(uLensPair).forEach(cam=>(uLensPair[cam]||[]).forEach(l=>{if(l&&uSelectedEq[cam])pairs.push({cam,lens:l});}));
-  const list=myBundles(),ex=list.findIndex(x=>x.name===name);
+  const list=myBundles().slice(),ex=list.findIndex(x=>x.name===name);
   if(ex>=0){if(!confirm('已經有一個叫「'+name+'」的套組，要用目前選的內容覆蓋嗎？'))return;}
   else if(list.length>=12){alert('我的套組最多 12 個，請先刪除不用的。');return;}
   const curCat=document.getElementById('ub-cat').value;
   const item={id:ex>=0?list[ex].id:'my'+Date.now().toString(36),name,icon:'⭐',desc:'',items,pairs,cats:curCat?[curCat]:[],mine:true};
   if(ex>=0)list[ex]=item;else list.push(item);
-  if(setMyBundles(list)){renderUBundles();const m=document.getElementById('ub-bundle-msg');if(m){m.className='bundle-msg ok';m.innerHTML='✅ 已存成「'+helpEsc(name)+'」，下次選到同一個借用類別時，點一下就能加入（只有你這台裝置看得到）。';m.style.display='block';}}
+  if(setMyBundles(list)){renderUBundles();const m=document.getElementById('ub-bundle-msg');if(m){m.className='bundle-msg ok';m.innerHTML='✅ 已存成「'+helpEsc(name)+'」，下次選到同一個借用類別時，點一下就能加入'+(myBServer?'（存在你的帳號，換裝置驗證身分後也看得到）。':'（目前只存在這台裝置；驗證身分後可存到帳號，換裝置也能用）。')+'';m.style.display='block';}}
 }
 function delMyBundle(id){
   const b=myBundles().find(x=>x.id===id);if(!b)return;
@@ -1165,7 +1196,7 @@ function renderUBundles(resetMsg){
     return`<span class="bundle-wrap"><button type="button" class="bundle-chip" onclick="uApplyBundle('${b.id}')" title="${helpEsc(b.desc||'')}"><span class="bi">${helpEsc(b.icon||'🧰')}</span><span class="bt"><b>${helpEsc(b.name)}</b><small>${n} 項${pr?`・${pr} 組搭配鏡頭`:''}${b.desc?'・'+helpEsc(b.desc):''}</small></span></button>${own?`<button type="button" class="bundle-x" title="刪除" onclick="delMyBundle('${b.id}')">✕</button>`:''}</span>`;
   };
   chips.innerHTML=(list.length?`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>chip(b,false)).join('')}</div>`:'')+
-    (mine.length?`<div class="bundle-label" style="margin-top:${list.length?10:0}px">⭐ 我的套組<small style="font-weight:400;color:#94a3b8">　只有你這台裝置看得到</small></div><div class="bundle-row">${mine.map(b=>chip(b,true)).join('')}</div>`:'');
+    (mine.length?`<div class="bundle-label" style="margin-top:${list.length?10:0}px">⭐ 我的套組<small style="font-weight:400;color:#94a3b8">　${myBServer?'存在你的帳號':'只存在這台裝置'}</small></div><div class="bundle-row">${mine.map(b=>chip(b,true)).join('')}</div>`:'');
 }
 function uApplyBundle(bid){
   const b=pubBundles.find(x=>x.id===bid)||myBundles().find(x=>x.id===bid);
