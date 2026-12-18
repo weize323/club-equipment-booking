@@ -164,6 +164,14 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 .ib{border:1px solid #e5e7eb;background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer;font-size:12px;font-family:inherit;color:#374151}.ib:hover{background:#f3f4f6}.ib.dn{color:#dc2626}.ib.dn:hover{background:#fef2f2;border-color:#fecaca}
 .opt-empty{border:1.5px dashed #d1d5db;border-radius:10px;padding:18px;text-align:center;font-size:12px;color:#9ca3af}
 .set-card .drag-loc{border-radius:10px;padding:8px 10px;border:1px solid transparent;border-bottom:none!important}.set-card .drag-loc:hover{background:#f8fafc;border-color:#eef2f7}
+/* 借用端說明編輯 */
+.help-tip{font-size:12px;color:#475569;background:#f1f5f9;border-radius:10px;padding:8px 12px;margin:6px 0 10px;line-height:1.7}
+.help-tip code{background:#fff;border:1px solid #e2e8f0;border-radius:4px;padding:0 4px;font-size:11px}
+.help-ed{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:#fff}
+.help-ed.is-hidden{opacity:.6;background:#f8fafc}
+.help-ed-top{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.help-ed-top .ic{width:56px;text-align:center}.help-ed-top .tt{flex:1;min-width:140px;font-weight:600}
+.help-ed textarea{font-size:13px;line-height:1.6}
 /* 器材教學頁 */
 .gd-link{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
 .gd-link input{flex:1;min-width:200px;padding:5px 9px;font-size:12px;background:#f9fafb}
@@ -778,8 +786,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
     <div class="tab" onclick="switchTab('data',this)">資料管理</div>
     <div class="tab" onclick="switchTab('storage',this)">💾 儲存空間</div>
     <div class="tab" onclick="switchTab('ui',this)">🎛 介面</div>
+    <div class="tab" onclick="switchTab('help',this)">📖 借用端說明</div>
   </div>
   <div id="setting-ui" style="display:none"><div id="ui-settings-box" style="max-width:760px"></div></div>
+  <div id="setting-help" style="display:none"><div id="help-settings-box" style="max-width:760px"></div></div>
   <div id="setting-pw">
     <div class="card" style="max-width:380px">
       <div class="card-title">修改管理員密碼</div>
@@ -2069,6 +2079,71 @@ function uiNavReset(){if(!confirm('把上方選單的名稱、圖示、順序、
 function uiTitleEdit(k,field,v){uiSet(()=>{const key=field==='t'?'pageTitles':'pageSubs';const o=uiPrefs[key]||{};v=String(v).trim().slice(0,field==='t'?30:80);if(v)o[k]=v;else delete o[k];uiPrefs[key]=o;});}
 function uiEqCol(i,show){uiSet(()=>{const hc=(uiPrefs.eqHiddenCols||[]).filter(x=>x!==i);if(!show)hc.push(i);uiPrefs.eqHiddenCols=hc;});}
 function uiPlain(key,v){uiSet(()=>{uiPrefs[key]=v;});}
+
+// ═══ 借用端「使用說明」編輯（只存 siteHelp 這一個欄位）═══
+let helpEdit=null,helpCustom=false;
+async function loadHelpSettings(){
+  const box=document.getElementById('help-settings-box');if(box&&!helpEdit)box.innerHTML='<div class="text-muted">載入中…</div>';
+  try{const d=await api('/api/admin/site-help');helpEdit=d.help;helpCustom=!!d.custom;renderHelpSettings();}
+  catch(e){if(box)box.innerHTML='<div class="err" style="display:block">載入失敗：'+escHtml(e.message||'')+'</div>';}
+}
+function helpSet(k,v){if(helpEdit)helpEdit[k]=v;}
+function helpStepSet(i,k,v){if(helpEdit&&helpEdit.steps[i])helpEdit.steps[i][k]=v;}
+function helpMove(i,d){const s=helpEdit.steps,j=i+d;if(j<0||j>=s.length)return;[s[i],s[j]]=[s[j],s[i]];renderHelpSettings();}
+function helpToggleHide(i){helpEdit.steps[i].hidden=!helpEdit.steps[i].hidden;renderHelpSettings();}
+function helpDel(i){if(!confirm('刪除「'+(helpEdit.steps[i].title||'這個步驟')+'」？（按「儲存」後才會生效）'))return;helpEdit.steps.splice(i,1);renderHelpSettings();}
+function helpAdd(){helpEdit.steps.push({id:'h'+Date.now().toString(36),icon:'📌',title:'新的步驟',body:'',hidden:false});renderHelpSettings();
+  setTimeout(()=>{const l=document.querySelectorAll('#help-settings-box .help-ed');if(l.length)l[l.length-1].scrollIntoView({behavior:'smooth',block:'center'});},50);}
+async function helpSave(){
+  try{const d=await api('/api/admin/site-help',{method:'PUT',body:JSON.stringify({value:helpEdit})});helpEdit=d.help;helpCustom=true;renderHelpSettings();alert('已儲存！借用端重新整理後就會看到。');}
+  catch(e){alert('儲存失敗：'+(e.message||''));}
+}
+async function helpReset(){
+  if(!confirm('要把借用端說明還原成預設內容嗎？\n你改過的文字會消失（只影響這個說明頁，不會動借用紀錄等資料）。'))return;
+  try{const d=await api('/api/admin/site-help/reset',{method:'POST',body:'{}'});helpEdit=d.help;helpCustom=false;renderHelpSettings();}
+  catch(e){alert('還原失敗：'+(e.message||''));}
+}
+function renderHelpSettings(){
+  const box=document.getElementById('help-settings-box');if(!box||!helpEdit)return;
+  const h=helpEdit;
+  box.innerHTML=`
+  <div class="set-card" style="margin-bottom:12px">
+    <div class="card-title" style="margin-bottom:6px">📖 借用端說明頁</div>
+    <div class="text-muted" style="margin-bottom:10px">社員在借用網站會多一個「使用說明」分頁，一步一步教他們怎麼用。${helpCustom?'目前是你自訂的內容。':'目前是預設內容，改了按「儲存」就會變成你的版本。'}</div>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px">
+      <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px"><input type="checkbox" style="width:auto" ${h.enabled?'checked':''} onchange="helpSet('enabled',this.checked)"> 顯示「使用說明」分頁</label>
+      <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px"><input type="checkbox" style="width:auto" ${h.showHint?'checked':''} onchange="helpSet('showHint',this.checked)"> 申請頁上方顯示「第一次使用？」提示條</label>
+    </div>
+    <div class="inline-form">
+      <div><label>分頁按鈕文字</label><input type="text" maxlength="12" value="${escHtml(h.tabLabel||'')}" oninput="helpSet('tabLabel',this.value)"></div>
+      <div><label>說明頁大標題</label><input type="text" maxlength="40" value="${escHtml(h.title||'')}" oninput="helpSet('title',this.value)"></div>
+    </div>
+    <label>開頭一小段話（可留空）</label><textarea rows="2" maxlength="300" oninput="helpSet('intro',this.value)">${escHtml(h.intro||'')}</textarea>
+  </div>
+  <div class="set-card" style="margin-bottom:12px">
+    <div class="card-title" style="margin-bottom:4px">步驟內容<span class="text-muted" style="font-weight:400;margin-left:8px">共 ${h.steps.length} 個，${h.steps.filter(s=>s.hidden).length} 個隱藏</span></div>
+    <div class="help-tip">內文小技巧：每行一段；行首打 <code>- </code> 變成項目符號；<code>**文字**</code> 變粗體；<code>{personal}</code> <code>{event}</code> <code>{task}</code> 會自動換成你設定的借用類別名稱，<code>{redeem}</code> 換成兌換所需場次。</div>
+    ${h.steps.map((s,i)=>`<div class="help-ed${s.hidden?' is-hidden':''}">
+      <div class="help-ed-top">
+        <input type="text" class="ic" maxlength="4" placeholder="圖示" value="${escHtml(s.icon||'')}" oninput="helpStepSet(${i},'icon',this.value)">
+        <input type="text" class="tt" maxlength="40" placeholder="標題" value="${escHtml(s.title||'')}" oninput="helpStepSet(${i},'title',this.value)">
+        <button type="button" class="btn btn-sm" ${i?'':'disabled'} onclick="helpMove(${i},-1)" title="上移">↑</button>
+        <button type="button" class="btn btn-sm" ${i<h.steps.length-1?'':'disabled'} onclick="helpMove(${i},1)" title="下移">↓</button>
+        <button type="button" class="btn btn-sm" onclick="helpToggleHide(${i})">${s.hidden?'👁 顯示':'🙈 隱藏'}</button>
+        <button type="button" class="btn btn-sm btn-danger" onclick="helpDel(${i})">刪除</button>
+      </div>
+      <textarea rows="${Math.min(10,Math.max(3,(s.body||'').split('\n').length+1))}" maxlength="2000" placeholder="內文" oninput="helpStepSet(${i},'body',this.value)">${escHtml(s.body||'')}</textarea>
+      ${s.hidden?'<div class="text-muted" style="font-size:11px">這個步驟目前隱藏，社員看不到。</div>':''}
+    </div>`).join('')}
+    <button type="button" class="btn btn-sm" style="margin-top:8px" onclick="helpAdd()">＋ 新增步驟</button>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;bottom:0;background:rgba(241,245,249,.94);padding:10px 0;backdrop-filter:blur(6px)">
+    <button type="button" class="btn btn-primary" onclick="helpSave()">💾 儲存</button>
+    <a class="btn" href="/" target="_blank" style="text-decoration:none">🔗 開啟借用端看看</a>
+    <button type="button" class="btn" style="margin-left:auto" onclick="helpReset()">↺ 還原預設</button>
+  </div>`;
+}
+
 function renderUiSettings(){
   const box=document.getElementById('ui-settings-box');if(!box)return;
   const n=uiNav(),pt=uiPrefs.pageTitles||{},ps=uiPrefs.pageSubs||{},hc=uiPrefs.eqHiddenCols||[];
@@ -3894,9 +3969,10 @@ function renderStats(){
 
 // ═══ SETTINGS ═══
 function switchTab(tab,btn){
-  ['pw','location','placeholder','email','data','storage','ui'].forEach(t=>document.getElementById('setting-'+t).style.display=t===tab?'block':'none');
+  ['pw','location','placeholder','email','data','storage','ui','help'].forEach(t=>document.getElementById('setting-'+t).style.display=t===tab?'block':'none');
   if(tab==='storage')loadStorage();
   if(tab==='ui')renderUiSettings();
+  if(tab==='help')loadHelpSettings();
   document.querySelectorAll('#page-settings .tab').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
 }

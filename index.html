@@ -122,6 +122,23 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 #fb-bg{backdrop-filter:blur(3px)}
 #fb-box{border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.3)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 使用說明 */
+.help-hint{align-items:center;justify-content:space-between;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1e3a8a}
+.help-hint a{color:var(--accent-d);font-weight:700;margin:0 3px}
+.help-hint button{border:none;background:transparent;color:#64748b;cursor:pointer;font-size:14px;padding:2px 6px;width:auto}
+.help-hero{background:linear-gradient(135deg,#0b1220,#16213e 60%,#1e2a4a);color:#fff;border-radius:14px;padding:20px;margin-bottom:14px;box-shadow:0 8px 22px rgba(15,23,42,.2)}
+.help-hero h3{font-size:18px;margin-bottom:6px}.help-hero p{font-size:13px;color:#cbd5e1;line-height:1.7}
+.help-step{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.help-step summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 16px;font-weight:700;font-size:14px;color:var(--ink)}
+.help-step summary::-webkit-details-marker{display:none}
+.help-step summary::after{content:"＋";margin-left:auto;color:#94a3b8;font-weight:400}
+.help-step[open] summary::after{content:"－"}
+.help-step[open] summary{border-bottom:1px solid #f1f5f9;background:#f8fafc}
+.help-ic{width:34px;height:34px;border-radius:10px;background:#eff6ff;display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.help-body{padding:12px 18px 16px 62px;font-size:13px;line-height:1.85;color:#334155}
+.help-body p{margin:4px 0}.help-body ul{margin:4px 0 4px 18px}.help-body li{margin:3px 0}
+.help-body b{color:var(--ink)}
+@media(max-width:540px){.help-body{padding:10px 16px 14px}.sec-tab{font-size:12px;padding:10px 4px}}
 </style>
 </head>
 <body>
@@ -131,12 +148,14 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 </div>
 <div class="container">
   <div class="section-tabs">
-    <div class="sec-tab active" onclick="switchSection('borrow')">📦 申請借用</div>
-    <div class="sec-tab" onclick="switchSection('query')">📋 查詢借用紀錄</div>
+    <div class="sec-tab active" data-sec="borrow" onclick="switchSection('borrow')">📦 申請借用</div>
+    <div class="sec-tab" data-sec="query" onclick="switchSection('query')">📋 查詢借用紀錄</div>
+    <div class="sec-tab" data-sec="help" id="tab-help" style="display:none" onclick="switchSection('help')">❓ 使用說明</div>
   </div>
 
   <!-- 申請借用 -->
   <div id="borrow-area">
+    <div id="help-hint" class="help-hint" style="display:none"><span>👋 第一次使用？<a href="#" onclick="switchSection('help');return false">看使用說明</a>，一分鐘就會了</span><button type="button" aria-label="關閉" onclick="dismissHelpHint()">✕</button></div>
     <div class="card">
       <div class="card-title"><span class="step-n">1</span>借用人資訊</div>
       <div class="grid-2">
@@ -209,6 +228,13 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
       <div class="submit-sum"><span id="ub-count">尚未選擇器材</span><span class="sub">時段有衝突時仍可送出，由管理員審核決定</span></div>
       <button class="btn btn-primary" id="ub-submit-btn" onclick="submitUBorrow()">送出借用申請</button>
     </div>
+  </div>
+
+  <!-- 使用說明 -->
+  <div id="help-area" style="display:none">
+    <div class="help-hero"><h3 id="help-title"></h3><p id="help-intro"></p></div>
+    <div id="help-list"></div>
+    <div style="text-align:center;margin-top:6px"><button class="btn btn-primary" style="width:auto;padding:10px 26px" onclick="switchSection('borrow')">開始申請借用</button></div>
   </div>
 
   <!-- 查詢 -->
@@ -392,9 +418,11 @@ function applyPlaceholders(){
 
 // Section switch
 function switchSection(sec){
-  document.querySelectorAll('.sec-tab').forEach((t,i)=>t.classList.toggle('active',['borrow','query'][i]===sec));
+  document.querySelectorAll('.sec-tab').forEach(t=>t.classList.toggle('active',t.dataset.sec===sec));
   document.getElementById('borrow-area').style.display=sec==='borrow'?'block':'none';
   document.getElementById('query-area').style.display=sec==='query'?'block':'none';
+  document.getElementById('help-area').style.display=sec==='help'?'block':'none';
+  if(sec==='help'){renderHelp();window.scrollTo({top:0,behavior:'smooth'});}
   if(sec==='borrow'){setUDefaultTimes();renderUEqList();}
   if(sec==='query')renderEqScheduleList('sch-search','sch-eq-list');
 }
@@ -928,8 +956,51 @@ function refreshMemberHint(){
   });
 });
 
+// ── 使用說明（內容由後台「設定 → 使用說明」編輯；抓不到就整個隱藏，不影響借用功能）──
+let siteHelp=null;
+async function loadSiteHelp(){
+  try{
+    const d=await cloudJson('/api/site-help');
+    siteHelp=d&&d.enabled?d:null;
+  }catch{siteHelp=null;}
+  const tab=document.getElementById('tab-help');
+  if(tab){tab.style.display=siteHelp?'':'none';if(siteHelp)tab.textContent=siteHelp.tabLabel||'❓ 使用說明';}
+  const hint=document.getElementById('help-hint');
+  let off=false;try{off=localStorage.getItem('helpHintOff')==='1';}catch{}
+  if(hint)hint.style.display=(siteHelp&&siteHelp.showHint&&!off)?'flex':'none';
+}
+function dismissHelpHint(){
+  try{localStorage.setItem('helpHintOff','1');}catch{}
+  const h=document.getElementById('help-hint');if(h)h.style.display='none';
+}
+function helpEsc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function helpFill(s){
+  const nm=id=>{const c=pubCategories.find(z=>z.id===id);return c?c.name:({personal:'個人借用',event:'成發拍攝',task:'社內任務'}[id]||id);};
+  return s.replace(/\{(personal|event|task)\}/g,(_,k)=>nm(k)).replace(/\{redeem\}/g,pubRedeemThreshold);
+}
+function helpBodyHtml(body){
+  const lines=helpFill(String(body||'')).split('\n');let out='',inList=false;
+  const inl=t=>helpEsc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  for(const ln of lines){
+    const m=ln.match(/^\s*[-•]\s+(.*)$/);
+    if(m){if(!inList){out+='<ul>';inList=true;}out+='<li>'+inl(m[1])+'</li>';}
+    else{if(inList){out+='</ul>';inList=false;}if(ln.trim())out+='<p>'+inl(ln)+'</p>';}
+  }
+  if(inList)out+='</ul>';
+  return out;
+}
+function renderHelp(){
+  if(!siteHelp)return;
+  document.getElementById('help-title').textContent=siteHelp.title||'';
+  const intro=document.getElementById('help-intro');intro.textContent=siteHelp.intro||'';intro.style.display=siteHelp.intro?'':'none';
+  document.getElementById('help-list').innerHTML=(siteHelp.steps||[]).map((s,i)=>`<details class="help-step"${i===0?' open':''}>
+    <summary><span class="help-ic">${helpEsc(s.icon||'📌')}</span><span class="help-tt">${helpEsc(helpFill(s.title))}</span></summary>
+    <div class="help-body">${helpBodyHtml(s.body)}</div></details>`).join('');
+}
+
 // Init
-loadPublicState();
+loadPublicState().then(()=>{if(siteHelp&&document.getElementById('help-area').style.display!=='none')renderHelp();});
+loadSiteHelp();
 </script>
 <button type="button" id="fb-fab" onclick="openFeedback()">💬 意見回饋</button>
 <div id="fb-bg" onclick="if(event.target===this)closeFeedback()"><div id="fb-box">

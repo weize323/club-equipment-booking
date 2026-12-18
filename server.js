@@ -752,6 +752,36 @@ function defaultGuide(){
 }
 const DEFAULT_FEEDBACK_SETTINGS={enabled:true,btnLabel:'意見回饋',title:'意見回饋',intro:'使用上遇到問題、或有想要的功能，都歡迎告訴我們，幫助系統越來越好用！',categories:['功能建議','發現問題','使用體驗','其他'],askContact:true};
 function getFeedbackSettings(){return {...DEFAULT_FEEDBACK_SETTINGS,...(db.feedbackSettings||{})};}
+// ── 借用端「使用說明」：後台可編輯；沒存過就用預設。只存在 db.siteHelp 這個獨立欄位，不影響其他資料 ──
+const DEFAULT_SITE_HELP={enabled:true,showHint:true,tabLabel:'❓ 使用說明',title:'第一次使用？跟著做就對了',
+  intro:'不用註冊帳號，填資料就能申請借器材。看不懂的地方，隨時可以回來看這一頁。',
+  steps:[
+    {id:'h1',icon:'🚀',title:'這個網站可以做什麼',hidden:false,body:'- **申請借用**：選好器材、時間後送出申請。\n- **查詢借用紀錄**：看自己的申請有沒有通過、現在借了什麼、什麼時候要還。\n- **查器材的借用時段**：想借的器材那天有沒有被別人借走。\n不用註冊或登入，只要資料填對就可以使用。'},
+    {id:'h2',icon:'📝',title:'步驟 1｜填寫借用人資訊',hidden:false,body:'姓名、系級、學號、電話、Gmail **全部都要填**。\n- 系級範例：行銷三乙\n- Gmail 會用來收審核結果通知，請填你平常會看的信箱。\n- 之後查詢借用紀錄要用「姓名＋學號＋電話」驗證，請記得你填的內容。\n- 如果你是社員，輸入姓名時畫面會顯示你的身分與任務場次。'},
+    {id:'h3',icon:'🗂',title:'步驟 2｜選擇借用類別',hidden:false,body:'依用途選一個類別：\n- **{personal}**：自己的作品或練習。\n- **{event}**：社團成果發表會等活動的拍攝。\n- **{task}**：社內交辦的任務，需要填「任務名稱」，也可以加共同拍攝成員。\n選到不同類別時，畫面會出現對應的欄位和提醒，照著填就可以。\n小提醒：完成 {redeem} 場{task}可兌換 1 次{personal}資格，場次會持續累積。'},
+    {id:'h4',icon:'⏰',title:'步驟 3｜先填時間，再選器材',hidden:false,body:'**一定要先填借出和歸還的日期時間**，下面的器材清單才會顯示「那個時段」能不能借。\n- 綠點＝可借，其他顏色代表使用中、維修中等。\n- 點器材旁邊的 **📅時段**，可以看到那件器材已經被借走的時段。\n- 時段有衝突時還是可以送出，會由管理員決定要不要核准。'},
+    {id:'h5',icon:'🎒',title:'步驟 4｜選擇器材',hidden:false,body:'- 用上方的搜尋欄或分類標籤快速找到器材。\n- 按 **＋ / －** 調整數量，選好的會出現在下方的「已選器材」。\n- **相機搭配鏡頭**：選了相機後，可以在「已選器材」裡指定要搭配哪支鏡頭，清單只會列出卡口相容的鏡頭。\n- **記憶卡**：可以指定要借哪一張卡號。\n- 有特別需求（要備用電池、想多借腳架）可以寫在備註。'},
+    {id:'h6',icon:'✅',title:'步驟 5｜送出申請',hidden:false,body:'確認資料和器材都沒問題後，按畫面下方的 **「送出借用申請」**。\n- 送出後狀態是 **審核中**，管理員核准後會用 Email 通知你。\n- 送出成功會自動帶你到「查詢借用紀錄」。\n- 如果有欄位沒填完整，畫面會用紅字告訴你哪裡要補。'},
+    {id:'h7',icon:'🔍',title:'查詢我的借用紀錄',hidden:false,body:'點上方的 **「查詢借用紀錄」**，輸入姓名、學號、電話驗證後就能看到你所有的申請。狀態的意思：\n- **審核中**：管理員還沒處理。\n- **尚未借出**：已通過，還沒到借出時間。\n- **借用中**：器材目前在你手上。\n- **部分歸還**：有些器材已經還了，還有沒還的。\n- **逾期未還**：超過預計歸還時間還沒還，請盡快處理。\n- **已歸還**：全部都還了。\n- **未通過**：這次申請沒有通過，有疑問請找管理員。'},
+    {id:'h8',icon:'📅',title:'查詢器材被借的時段',hidden:false,body:'在「查詢借用紀錄」頁面往下看，有一個 **查詢器材借用時段** 的區塊，輸入器材名稱就能看到它哪些時段已經有人借了，方便你挑一個空檔再申請。'},
+    {id:'h9',icon:'💬',title:'遇到問題怎麼辦',hidden:false,body:'- 畫面右下角的 **「意見回饋」** 可以告訴我們遇到的問題或想要的功能。\n- 申請相關的疑問（為什麼沒通過、要改時間等），請直接聯絡社團幹部或管理員。'}
+  ]};
+function cleanSiteHelp(b){
+  b=b&&typeof b==='object'?b:{};
+  const steps=(Array.isArray(b.steps)?b.steps:[]).slice(0,30).map((s,i)=>({
+    id:String(s&&s.id||('h'+Date.now().toString(36)+i)).replace(/[^\w-]/g,'').slice(0,24)||('h'+i),
+    icon:String(s&&s.icon||'').trim().slice(0,4),
+    title:String(s&&s.title||'').trim().slice(0,40),
+    body:String(s&&s.body||'').slice(0,2000),
+    hidden:!!(s&&s.hidden)
+  })).filter(s=>s.title||s.body);
+  return{enabled:b.enabled!==false,showHint:b.showHint!==false,
+    tabLabel:String(b.tabLabel||'').trim().slice(0,12)||DEFAULT_SITE_HELP.tabLabel,
+    title:String(b.title||'').trim().slice(0,40)||DEFAULT_SITE_HELP.title,
+    intro:String(b.intro||'').trim().slice(0,300),steps};
+}
+function getSiteHelp(){return db.siteHelp?cleanSiteHelp(db.siteHelp):JSON.parse(JSON.stringify(DEFAULT_SITE_HELP));}
+
 const _fbHits=new Map();
 function initialDB(){
   return {version:4,password:makePw(process.env.ADMIN_PASSWORD||'admin123'),
@@ -1289,6 +1319,33 @@ const server=http.createServer(async(req,res)=>{
       if(g.enabled===false)return json(res,200,{enabled:false});
       return json(res,200,{enabled:true,title:g.title,intro:g.intro,categories:g.categories||[],display:cleanGuideDisplay(g.display),
         articles:(g.articles||[]).filter(a=>a.published).sort((a,b)=>(a.pinned?0:1)-(b.pinned?0:1)||(a.order||0)-(b.order||0)).map(a=>({id:a.id,title:a.title,category:a.category,summary:a.summary,icon:a.icon||'',pinned:!!a.pinned,openDefault:!!a.openDefault,sections:(a.sections||[]).filter(x=>!x.hidden),updatedAt:a.updatedAt}))});
+    }
+
+
+    // ── Public: 借用端使用說明（只送出沒被隱藏的步驟）──
+    if(m==='GET'&&p==='/api/site-help'){
+      const h=getSiteHelp();
+      if(!h.enabled)return json(res,200,{enabled:false});
+      return json(res,200,{enabled:true,showHint:h.showHint,tabLabel:h.tabLabel,title:h.title,intro:h.intro,steps:h.steps.filter(s=>!s.hidden)});
+    }
+    // ── Admin: 使用說明編輯（只動 db.siteHelp 這一個欄位）──
+    if(m==='GET'&&p==='/api/admin/site-help'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      return json(res,200,{help:getSiteHelp(),custom:!!db.siteHelp});
+    }
+    if(m==='PUT'&&p==='/api/admin/site-help'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      const b=(await bodyJSON(req)).value;
+      if(!b||typeof b!=='object'||Array.isArray(b))return json(res,400,{error:'格式錯誤'});
+      db.siteHelp=cleanSiteHelp(b);
+      writeDB(db);
+      return json(res,200,{ok:true,help:db.siteHelp});
+    }
+    if(m==='POST'&&p==='/api/admin/site-help/reset'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      delete db.siteHelp;
+      writeDB(db);
+      return json(res,200,{ok:true,help:getSiteHelp()});
     }
 
     // ── Public: 意見回饋設定與送出 ──
