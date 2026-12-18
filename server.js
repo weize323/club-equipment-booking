@@ -1490,6 +1490,8 @@ const server=http.createServer(async(req,res)=>{
       if(!rec||rec.name!==name||rec.sid!==sid||rec.phone!==phone)return json(res,404,{error:'找不到這筆申請'});
       if(rec.status!=='pending')return json(res,400,{error:'這筆申請已經處理過，無法自行取消，請聯絡管理員'});
       refundRedeem(rec);
+      // 共同拍攝成員在「送出」時就先被 +1 場次，取消時一併扣回（與編輯紀錄移除共同成員的規則相同，最低 0）。
+      if(rec.cat==='task')(rec.collabs||[]).forEach(c=>{const cm=db.members.find(x=>x.name===c.name||(c.sid&&x.sid===c.sid));if(cm)cm.taskCount=Math.max(0,(cm.taskCount||0)-1);});
       rec.status='rejected';rec.rejectedAt=new Date().toISOString();rec.cancelledByUser=true;rec.cancelledAt=rec.rejectedAt;
       auditPush(req,'申請人自行取消申請',`${rec.name}（${(rec.equipment||[]).map(e=>e.name+'×'+e.qty).join('、').slice(0,120)}）`);
       writeDB(db);
@@ -2669,7 +2671,17 @@ const server=http.createServer(async(req,res)=>{
       const member=db.members.find(x=>x.name===name&&x.sid===sid&&x.phone===phone);
       const recs=db.records.filter(r=>r.name===name&&r.sid===sid&&r.phone===phone);
       if(!member&&!recs.length)return json(res,200,{ok:false,records:[],isOfficer:false,taskCount:0,redeemedCount:0,redeemThreshold:getThreshold()});
-      return json(res,200,{ok:true,records:recs,isOfficer:!!(member&&member.isOfficer),taskCount:(member&&member.taskCount)||0,redeemedCount:(member&&member.redeemedCount)||0,redeemThreshold:getThreshold()});
+      // 這個人參與過的社內任務（自己申請的＋被列為共同拍攝的）；共同拍攝只回傳任務名稱／日期／狀態，不含別人的個資。
+      const tasks=[];
+      (db.records||[]).forEach(r=>{
+        if(r.cat!=='task'||r.isQuickMark||r.status==='rejected'||!(r.taskName||'').trim())return;
+        const own=r.name===name&&r.sid===sid&&r.phone===phone;
+        const collab=!own&&(r.collabs||[]).some(c=>c&&((c.sid&&c.sid===sid)||(!c.sid&&c.name===name)));
+        if(own||collab)tasks.push({id:r.id,taskName:r.taskName,start:r.start,role:own?'借用人':'共同拍攝',status:r.status,semester:r.semester||''});
+      });
+      tasks.sort((x,y)=>String(y.start).localeCompare(String(x.start)));
+      const redeemUses=recs.filter(r=>r.redeemCounted&&r.status!=='rejected').map(r=>({id:r.id,start:r.start,status:r.status,items:(r.equipment||[]).map(e=>e.name).slice(0,3).join('、')})).sort((x,y)=>String(y.start).localeCompare(String(x.start)));
+      return json(res,200,{ok:true,records:recs,isOfficer:!!(member&&member.isOfficer),isMember:!!member,taskCount:(member&&member.taskCount)||0,redeemedCount:(member&&member.redeemedCount)||0,redeemThreshold:getThreshold(),tasks,redeemUses});
     }
 
     // ── Admin import legacy ──

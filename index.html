@@ -142,6 +142,21 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 .bundle-msg.ok{background:#ecfdf5;color:#065f46}.bundle-msg.warn{background:#fffbeb;color:#92400e}
 .btn-cancel-rec{border:1px solid #fca5a5;background:#fff;color:#dc2626;border-radius:8px;padding:4px 12px;font-size:12px;cursor:pointer;font-family:inherit;width:auto}
 .btn-cancel-rec:hover{background:#fef2f2}
+/* 我的社內任務 */
+.mt-card{border-top:3px solid #6366f1}
+.mt-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.mt-s{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center}
+.mt-s b{display:block;font-size:26px;line-height:1.1;color:var(--ink)}.mt-s span{font-size:12px;color:#64748b}
+.mt-s.hl{background:#eef2ff;border-color:#c7d2fe}.mt-s.hl b{color:#4338ca}
+.mt-prog{margin-bottom:10px}.mt-bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden}
+.mt-bar i{display:block;height:100%;background:linear-gradient(90deg,#6366f1,#818cf8);border-radius:99px}
+.mt-prog small{display:block;margin-top:6px;font-size:12px;color:#64748b;line-height:1.6}
+.mt-det{border-top:1px solid #f1f5f9;padding:8px 0}.mt-det summary{cursor:pointer;font-size:13px;font-weight:600;color:#334155}
+.mt-row{display:flex;gap:8px;align-items:center;font-size:12px;padding:6px 0;border-bottom:1px dashed #f1f5f9;flex-wrap:wrap}
+.mt-date{color:#94a3b8;min-width:78px}.mt-name{flex:1;min-width:120px;color:#1e293b}
+.mt-tag{background:#eef2ff;color:#4338ca;border-radius:6px;padding:0 6px;font-size:11px}
+.mt-st{color:#059669;font-size:11px}.mt-st.p{color:#d97706}
+.mt-empty,.mt-note{font-size:12px;color:#94a3b8;padding:8px 0;line-height:1.6}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* 使用說明 */
 .help-hint{align-items:center;justify-content:space-between;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1e3a8a}
@@ -288,6 +303,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
         <div style="font-size:15px;font-weight:600;color:#1e293b" id="result-greeting"></div>
         <button class="btn btn-sm btn-outline" onclick="doLogout()">切換帳號</button>
       </div>
+      <div id="my-task-card"></div>
       <div id="result-list"></div>
       <div class="card">
         <div class="card-title">📅 查詢器材借用時段</div>
@@ -309,6 +325,7 @@ async function cloudJson(url,opts={}){
 
 // ═══ STATE (in-memory from server) ═══
 let pubRedeemThreshold=3;
+let verifiedInfo=null;
 let pubEquipment=[],pubRecords=[],pubPlaceholders={},pubLocations=[],pubCatOrder=[],pubCategories=[];
 
 const TZ='Asia/Taipei';
@@ -460,6 +477,7 @@ async function doVerify(){
     if(!d.ok){document.getElementById('v-err').textContent='資料不符，請確認後重試';document.getElementById('v-err').style.display='block';return;}
     document.getElementById('v-err').style.display='none';
     verifiedUser={name,sid,phone,isOfficer:!!(d.isOfficer)};
+    verifiedInfo={isMember:!!d.isMember,taskCount:d.taskCount||0,redeemedCount:d.redeemedCount||0,T:d.redeemThreshold||pubRedeemThreshold||3,tasks:d.tasks||[],redeemUses:d.redeemUses||[]};
     // Merge public records with private ones
     const own=d.records||[];
     const map=new Map(pubRecords.map(r=>[r.id,r]));
@@ -472,6 +490,7 @@ function showResults(){
   document.getElementById('verify-section').style.display='none';
   document.getElementById('result-section').style.display='block';
   document.getElementById('result-greeting').textContent=verifiedUser.name+' 的借用紀錄';
+  renderMyTaskCard();
   const myRecs=pubRecords.filter(r=>r.name===verifiedUser.name&&r.sid===verifiedUser.sid);
   if(!myRecs.length){
     document.getElementById('result-list').innerHTML='<div class="card" style="text-align:center;padding:24px;color:#94a3b8">尚無借用紀錄</div>';
@@ -502,7 +521,7 @@ function showResults(){
   renderEqScheduleList('sch-search2','sch-eq-list2');
 }
 function doLogout(){
-  verifiedUser=null;
+  verifiedUser=null;verifiedInfo=null;
   document.getElementById('verify-section').style.display='block';
   document.getElementById('result-section').style.display='none';
   ['v-name','v-sid','v-phone'].forEach(id=>document.getElementById(id).value='');
@@ -1019,6 +1038,31 @@ function renderHelp(){
   document.getElementById('help-list').innerHTML=(siteHelp.steps||[]).map((s,i)=>`<details class="help-step"${i===0?' open':''}>
     <summary><span class="help-ic">${helpEsc(s.icon||'📌')}</span><span class="help-tt">${helpEsc(helpFill(s.title))}</span></summary>
     <div class="help-body">${helpBodyHtml(s.body)}</div></details>`).join('');
+}
+
+// ── 我的社內任務：拍攝場次／拍了哪幾場／可兌換／已兌換（資料來自伺服器驗證後回傳）──
+function renderMyTaskCard(){
+  const el=document.getElementById('my-task-card');if(!el)return;
+  const v=verifiedInfo;
+  if(!v||(!v.isMember&&!v.taskCount&&!v.tasks.length)){el.innerHTML='';return;}
+  const nm=id=>{const c=pubCategories.find(z=>z.id===id);return c?c.name:({personal:'個人借用',task:'社內任務'}[id]||id);};
+  const T=v.T,tc=v.taskCount,red=v.redeemedCount,avail=Math.max(0,Math.floor(tc/T)-red),toNext=T-(tc%T);
+  const stTxt=s=>s==='pending'?'審核中':'已通過';
+  const taskRows=v.tasks.map(t=>`<div class="mt-row"><span class="mt-date">${helpEsc((t.start||'').slice(0,10))}</span><span class="mt-name">${helpEsc(t.taskName)}</span><span class="mt-tag">${helpEsc(t.role)}</span><span class="mt-st ${t.status==='pending'?'p':''}">${stTxt(t.status)}</span></div>`).join('');
+  const useRows=v.redeemUses.map(u=>`<div class="mt-row"><span class="mt-date">${helpEsc((u.start||'').slice(0,10))}</span><span class="mt-name">${helpEsc(u.items||'（器材）')}</span><span class="mt-st ${u.status==='pending'?'p':''}">${stTxt(u.status)}</span></div>`).join('');
+  el.innerHTML=`<div class="card mt-card">
+    <div class="card-title">🎬 我的${helpEsc(nm('task'))}</div>
+    <div class="mt-stats">
+      <div class="mt-s"><b>${tc}</b><span>已拍攝場次</span></div>
+      <div class="mt-s"><b>${red}</b><span>已兌換次數</span></div>
+      <div class="mt-s ${avail?'hl':''}"><b>${avail}</b><span>目前可兌換</span></div>
+    </div>
+    <div class="mt-prog"><div class="mt-bar"><i style="width:${Math.round(((tc%T)/T)*100)}%"></i></div><small>${avail&&tc%T===0?`再拍 ${T} 場可再多 1 次${helpEsc(nm('personal'))}兌換資格`:`再拍 <b>${toNext}</b> 場就多 1 次${helpEsc(nm('personal'))}兌換資格`}（每 ${T} 場可兌換 1 次，場次會持續累積）</small></div>
+    <details class="mt-det"><summary>拍攝過的場次（${v.tasks.length}）</summary>${taskRows||'<div class="mt-empty">系統裡還沒有你的任務拍攝紀錄</div>'}
+      <div class="mt-note">場次數字以管理員的統計為準；審核中的任務通過後才會計入${v.tasks.length<tc?`。上面清單比 ${tc} 場少，可能是管理員另外登記或補登的場次`:''}。</div></details>
+    <details class="mt-det"><summary>兌換過的紀錄（${v.redeemUses.length}）</summary>${useRows||'<div class="mt-empty">還沒有兌換紀錄</div>'}
+      ${v.redeemUses.length!==red?`<div class="mt-note">已兌換次數以管理員紀錄為準（共 ${red} 次），清單只列出系統裡有留下紀錄的借用。</div>`:''}</details>
+  </div>`;
 }
 
 // ── 取消自己「審核中」的申請（需已驗證身分；伺服器會再驗證一次姓名＋學號＋電話）──
