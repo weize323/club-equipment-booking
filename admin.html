@@ -3552,7 +3552,7 @@ function renderOwnerList(){
   const all=ownerOptions();
   box.innerHTML=all.length?all.map(o=>`<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f3f4f6;padding:6px 2px">
     <span style="font-size:13px">${escHtml(o)} <span class="text-muted" style="font-size:11px">${used[o]?`（${used[o]} 件器材使用中）`:''}</span></span>
-    ${saved.includes(o)?`<button class="btn btn-sm btn-danger" data-o="${escHtml(o)}" onclick="removeOwnerOpt(this.dataset.o)">移除選項</button>`:'<span class="text-muted" style="font-size:11px">自動列出</span>'}</div>`).join(''):'<div class="text-muted" style="font-size:12px">還沒有選項</div>';
+    <span style="display:flex;gap:6px;align-items:center"><button class="btn btn-sm" data-o="${escHtml(o)}" onclick="renameOwnerOpt(this.dataset.o)">✏️ 改名</button>${saved.includes(o)?`<button class="btn btn-sm btn-danger" data-o="${escHtml(o)}" onclick="removeOwnerOpt(this.dataset.o)">移除選項</button>`:'<span class="text-muted" style="font-size:11px">自動列出</span>'}</span></div>`).join(''):'<div class="text-muted" style="font-size:12px">還沒有選項</div>';
 }
 async function addOwnerOpt(){
   const i=document.getElementById('new-own-input');const v=i.value.trim();if(!v)return;
@@ -3560,6 +3560,23 @@ async function addOwnerOpt(){
   uiPrefs.ownerships=[...(uiPrefs.ownerships||[]),v];
   try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存失敗：'+e.message);}
   i.value='';renderOwnerList();
+}
+// 改名：選項與所有使用它的器材一起改（只改「財產歸屬」這個欄位，其他資料不動）
+async function renameOwnerOpt(o){
+  const n=(prompt('把「'+o+'」改成：',o)||'').trim().slice(0,30);
+  if(!n||n===o)return;
+  const targets=equipment.filter(e=>e.ownership===o);
+  const merge=ownerOptions().includes(n);
+  if(!confirm(`把「${o}」改成「${n}」${merge?'（已有這個名稱，會合併在一起）':''}\n會同步更新 ${targets.length} 件器材的財產歸屬。確定嗎？`))return;
+  const oldPrefs=uiPrefs.ownerships;
+  targets.forEach(e=>{e.ownership=n;});
+  try{
+    if(targets.length)await apiPut('equipment',equipment);
+  }catch(err){targets.forEach(e=>{e.ownership=o;});alert('更新器材失敗，沒有任何變更：'+err.message);return;}
+  const list=(Array.isArray(oldPrefs)?oldPrefs:[]).map(x=>x===o?n:x);
+  uiPrefs.ownerships=[...new Set(list)];
+  try{await apiPut('uiPrefs',uiPrefs);}catch(err){alert('器材已更新，但選項清單儲存失敗：'+err.message);}
+  renderOwnerList();renderEquipment();
 }
 async function removeOwnerOpt(o){
   uiPrefs.ownerships=(uiPrefs.ownerships||[]).filter(x=>x!==o);
