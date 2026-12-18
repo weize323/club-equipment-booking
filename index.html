@@ -253,7 +253,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
     <div class="card">
       <div class="card-title"><span class="step-n">3</span>選擇器材</div>
       <div class="time-banner" id="ub-time-reminder">⏱ 請先填寫借用時間，系統將顯示該時段可借狀態</div>
-      <div id="ub-bundles" class="bundles" style="display:none"></div>
+      <div id="ub-bundles" class="bundles" style="display:none"><div id="ub-bundle-chips"></div><div id="ub-bundle-msg" class="bundle-msg" style="display:none"></div></div>
       <input class="search-box" type="text" id="ub-eq-search" placeholder="搜尋器材名稱..." oninput="renderUEqList()">
       <div class="cat-tabs" id="ub-cat-tabs">
         <button class="cat-tab active" onclick="filterUEqCat('all',this)">全部</button>
@@ -623,6 +623,7 @@ function setUDefaultTimes(){
 }
 function onUCatChange(){
   uSelectedEq={};uAssignedCards={};uLensPair={};uAutoLens={};
+  renderUBundles(true);
   const cat=document.getElementById('ub-cat').value;
   // 用途/任務名稱欄位對所有類別都開放填寫；只有「社內任務」強制必填
   applyTaskNameText(cat);
@@ -1126,29 +1127,32 @@ function saveMyBundle(){
   const list=myBundles(),ex=list.findIndex(x=>x.name===name);
   if(ex>=0){if(!confirm('已經有一個叫「'+name+'」的套組，要用目前選的內容覆蓋嗎？'))return;}
   else if(list.length>=12){alert('我的套組最多 12 個，請先刪除不用的。');return;}
-  const item={id:ex>=0?list[ex].id:'my'+Date.now().toString(36),name,icon:'⭐',desc:'',items,pairs,mine:true};
+  const curCat=document.getElementById('ub-cat').value;
+  const item={id:ex>=0?list[ex].id:'my'+Date.now().toString(36),name,icon:'⭐',desc:'',items,pairs,cats:curCat?[curCat]:[],mine:true};
   if(ex>=0)list[ex]=item;else list.push(item);
-  if(setMyBundles(list)){renderUBundles();const m=document.getElementById('ub-bundle-msg');if(m){m.className='bundle-msg ok';m.innerHTML='✅ 已存成「'+helpEsc(name)+'」，下次點一下就能加入（只有你這台裝置看得到）。';m.style.display='block';}}
+  if(setMyBundles(list)){renderUBundles();const m=document.getElementById('ub-bundle-msg');if(m){m.className='bundle-msg ok';m.innerHTML='✅ 已存成「'+helpEsc(name)+'」，下次選到同一個借用類別時，點一下就能加入（只有你這台裝置看得到）。';m.style.display='block';}}
 }
 function delMyBundle(id){
   const b=myBundles().find(x=>x.id===id);if(!b)return;
   if(!confirm('刪除我的套組「'+b.name+'」？'))return;
   setMyBundles(myBundles().filter(x=>x.id!==id));renderUBundles();
 }
-function renderUBundles(){
-  const el=document.getElementById('ub-bundles');if(!el)return;
+function bundleShows(b,cat){return !(b.cats&&b.cats.length)||(!!cat&&b.cats.includes(cat));}
+function renderUBundles(resetMsg){
+  const el=document.getElementById('ub-bundles'),chips=document.getElementById('ub-bundle-chips');if(!el||!chips)return;
+  if(resetMsg){const m=document.getElementById('ub-bundle-msg');if(m)m.style.display='none';}
+  const cat=(document.getElementById('ub-cat')||{}).value||'';
   const have=it=>pubEquipment.some(e=>e.id===it.id);
-  const list=pubBundles.filter(b=>b.items.some(have));
-  const mine=myBundles().filter(b=>(b.items||[]).some(have));
+  const list=pubBundles.filter(b=>b.items.some(have)&&bundleShows(b,cat));
+  const mine=myBundles().filter(b=>(b.items||[]).some(have)&&bundleShows(b,cat));
   if(!list.length&&!mine.length){el.style.display='none';return;}
   el.style.display='block';
   const chip=(b,own)=>{
     const n=b.items.filter(have).length,pr=(b.pairs||[]).length;
     return`<span class="bundle-wrap"><button type="button" class="bundle-chip" onclick="uApplyBundle('${b.id}')" title="${helpEsc(b.desc||'')}"><span class="bi">${helpEsc(b.icon||'🧰')}</span><span class="bt"><b>${helpEsc(b.name)}</b><small>${n} 項${pr?`・${pr} 組搭配鏡頭`:''}${b.desc?'・'+helpEsc(b.desc):''}</small></span></button>${own?`<button type="button" class="bundle-x" title="刪除" onclick="delMyBundle('${b.id}')">✕</button>`:''}</span>`;
   };
-  el.innerHTML=(list.length?`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>chip(b,false)).join('')}</div>`:'')+
-    (mine.length?`<div class="bundle-label" style="margin-top:${list.length?10:0}px">⭐ 我的套組<small style="font-weight:400;color:#94a3b8">　只有你這台裝置看得到</small></div><div class="bundle-row">${mine.map(b=>chip(b,true)).join('')}</div>`:'')+
-    `<div id="ub-bundle-msg" class="bundle-msg" style="display:none"></div>`;
+  chips.innerHTML=(list.length?`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>chip(b,false)).join('')}</div>`:'')+
+    (mine.length?`<div class="bundle-label" style="margin-top:${list.length?10:0}px">⭐ 我的套組<small style="font-weight:400;color:#94a3b8">　只有你這台裝置看得到</small></div><div class="bundle-row">${mine.map(b=>chip(b,true)).join('')}</div>`:'');
 }
 function uApplyBundle(bid){
   const b=pubBundles.find(x=>x.id===bid)||myBundles().find(x=>x.id===bid);

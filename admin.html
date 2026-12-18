@@ -201,6 +201,8 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 .bundle-chip b{font-size:13px;color:#1e1b4b}.bundle-chip small{font-size:11px;color:#6366f1}
 .bundle-msg{margin-top:8px;font-size:12px;line-height:1.7;border-radius:8px;padding:8px 10px;background:#f1f5f9;color:#334155}
 .bundle-msg.ok{background:#ecfdf5;color:#065f46}.bundle-msg.warn{background:#fffbeb;color:#92400e}
+.bd-cats{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding:8px 10px;background:#f8fafc;border-radius:8px}
+.bd-cat{display:inline-flex;align-items:center;gap:4px;margin:0;font-size:13px;cursor:pointer}.bd-cat input{width:auto}
 .bd-item{display:flex;gap:8px;align-items:center;margin-bottom:6px}.bd-item select{flex:1;min-width:0}
 /* 操作紀錄 */
 .audit-tag{display:inline-block;font-size:12px;border-radius:6px;padding:1px 8px;background:#f1f5f9;color:#334155;font-weight:600}
@@ -543,7 +545,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
       <div class="card">
         <div class="card-title"><span class="step-n">3</span>選擇器材</div>
         <div class="time-reminder" id="time-reminder">⏱ 請先填寫借用時間，系統將顯示該時段可借狀態</div>
-        <div id="bundles" class="bundles" style="display:none"></div>
+        <div id="bundles" class="bundles" style="display:none"><div id="bundle-chips"></div><div id="bundle-msg" class="bundle-msg" style="display:none"></div></div>
         <input class="search-box" type="text" id="eq-search" placeholder="搜尋器材名稱..." oninput="renderEqList()">
         <div class="cat-tabs" id="eq-cat-tabs">
           <button class="cat-tab active" onclick="filterEqCat('all',this)">全部</button>
@@ -2248,15 +2250,18 @@ async function loadAdminBundles(){
   try{const d=await api('/api/admin/bundles');adminBundles=d.bundles||[];}catch{adminBundles=[];}
   renderBundleChips();
 }
-function renderBundleChips(){
-  const el=document.getElementById('bundles');if(!el)return;
-  const list=adminBundles.filter(b=>!b.hidden&&b.items.some(it=>equipment.some(e=>e.id===it.id)));
+function bundleShows(b,cat){return !(b.cats&&b.cats.length)||(!!cat&&b.cats.includes(cat));}
+function renderBundleChips(resetMsg){
+  const el=document.getElementById('bundles'),chips=document.getElementById('bundle-chips');if(!el||!chips)return;
+  if(resetMsg){const m=document.getElementById('bundle-msg');if(m)m.style.display='none';}
+  const cat=(document.getElementById('b-cat')||{}).value||'';
+  const list=adminBundles.filter(b=>!b.hidden&&b.items.some(it=>equipment.some(e=>e.id===it.id))&&bundleShows(b,cat));
   if(!list.length){el.style.display='none';return;}
   el.style.display='block';
-  el.innerHTML=`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>{
+  chips.innerHTML=`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>{
     const n=b.items.filter(it=>equipment.some(e=>e.id===it.id)).length;
     return`<button type="button" class="bundle-chip" onclick="applyBundle('${b.id}')"><span class="bi">${escHtml(b.icon||'🧰')}</span><span class="bt"><b>${escHtml(b.name)}</b><small>${n} 項${(b.pairs||[]).length?`・${b.pairs.length} 組搭配鏡頭`:''}${b.desc?'・'+escHtml(b.desc):''}</small></span></button>`;
-  }).join('')}</div><div id="bundle-msg" class="bundle-msg" style="display:none"></div>`;
+  }).join('')}</div>`;
 }
 function applyBundle(bid){
   const b=adminBundles.find(x=>x.id===bid);if(!b)return;
@@ -2320,6 +2325,7 @@ function bdDel(i){if(!confirm('刪除套組「'+(bundlesEdit[i].name||'')+'」�
 function bdAdd(){bundlesEdit.push({id:'b'+Date.now().toString(36),name:'新套組',icon:'🧰',desc:'',hidden:false,items:[]});renderBundlesSettings();}
 function bdAddItem(i,id){if(!id)return;const b=bundlesEdit[i];const ex=b.items.find(x=>x.id===id);if(ex)ex.qty=Math.min(99,ex.qty+1);else b.items.push({id,qty:1});renderBundlesSettings();}
 function bdDelItem(i,j){const b=bundlesEdit[i],id=b.items[j].id;b.items.splice(j,1);b.pairs=(b.pairs||[]).filter(p=>p.cam!==id);renderBundlesSettings();}
+function bdCatToggle(i,id,on){const b=bundlesEdit[i];b.cats=b.cats||[];const k=b.cats.indexOf(id);if(on&&k<0)b.cats.push(id);if(!on&&k>=0)b.cats.splice(k,1);}
 function bdAddPair(i){
   const b=bundlesEdit[i];b.pairs=b.pairs||[];
   const cam=b.items.map(it=>equipment.find(e=>e.id===it.id)).find(e=>e&&eqRole(e)==='camera');
@@ -2359,6 +2365,7 @@ function renderBundlesSettings(){
       <button type="button" class="btn btn-sm btn-danger" onclick="bdDel(${i})">刪除</button>
     </div>
     <input type="text" maxlength="80" placeholder="一句話說明（可留空，例如：現場直播用）" value="${escHtml(b.desc||'')}" oninput="bdSet(${i},'desc',this.value)" style="margin-bottom:8px">
+    <div class="bd-cats"><span class="text-muted" style="font-size:12px">顯示在哪些借用類別（都不勾＝每個類別都顯示）：</span>${(categories||[]).map(ct=>`<label class="bd-cat"><input type="checkbox" ${(b.cats||[]).includes(ct.id)?'checked':''} onchange="bdCatToggle(${i},'${escHtml(ct.id)}',this.checked)"> ${escHtml(ct.name)}${ct.adminOnly?'（僅管理員）':''}</label>`).join('')}</div>
     ${b.items.map((it,j)=>{const ex=equipment.some(e=>e.id===it.id);return`<div class="bd-item">
       <select onchange="bdItemSet(${i},${j},'id',this.value)">${ex?'':`<option value="${escHtml(it.id)}" selected>（這件器材已被刪除）</option>`}${bdEqOptions(it.id)}</select>
       <span class="text-muted">數量</span><input type="number" min="1" max="99" value="${it.qty}" style="width:64px" onchange="bdItemSet(${i},${j},'qty',this.value)">
@@ -2836,6 +2843,7 @@ function onTimeChange(){
 }
 function onCatChange(){
   selectedEq={};assignedCards={};lensPair={};autoLens={};
+  renderBundleChips(true);
   const cat=document.getElementById('b-cat').value;
   // 用途/任務名稱欄位對所有類別都開放填寫；只有「社內任務」強制必填（label 加星號、送出時檢查）
   applyTaskNameText(cat,'task-name-label','b-task-name');
