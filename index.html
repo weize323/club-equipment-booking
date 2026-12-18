@@ -164,6 +164,11 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 .res-n{margin-left:5px;background:#cbd5e1;color:#334155;border-radius:99px;font-size:11px;padding:0 7px}
 .res-tab.active .res-n{background:#dbeafe;color:#1d4ed8}
 @media(max-width:420px){.res-tab{font-size:12px;padding:9px 2px}}
+.bundle-wrap{display:inline-flex;align-items:stretch;position:relative}
+.bundle-x{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#64748b;font-size:10px;cursor:pointer;padding:0;line-height:1;display:flex;align-items:center;justify-content:center}
+.bundle-x:hover{background:#fee2e2;color:#dc2626;border-color:#fca5a5}
+.mini-btn{border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;width:auto}
+.mini-btn:hover{background:#e0e7ff}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* 使用說明 */
 .help-hint{align-items:center;justify-content:space-between;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1e3a8a}
@@ -259,7 +264,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
     </div>
 
     <div class="card" id="ub-selected-card" style="display:none">
-      <div class="card-title">已選器材</div>
+      <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">已選器材<button type="button" class="mini-btn" onclick="saveMyBundle()" title="把目前選的器材（含鏡頭搭配）存起來，下次一鍵加入；只有你這台裝置看得到">⭐ 存成我的套組</button></div>
       <div id="ub-selected-list"></div>
       <div id="ub-card-assign-wrap" style="display:none;margin-top:10px">
         <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:6px">📇 記憶卡卡號指定</div>
@@ -1107,34 +1112,59 @@ async function loadBundles(){
   try{const d=await cloudJson('/api/bundles');pubBundles=d.bundles||[];}catch{pubBundles=[];}
   renderUBundles();
 }
+// 我的套組：存在這支手機／瀏覽器裡（localStorage），只有自己看得到；換裝置或清除瀏覽資料就不見。
+const MYB_KEY='myBundles_v1';
+function myBundles(){try{const a=JSON.parse(localStorage.getItem(MYB_KEY)||'[]');return Array.isArray(a)?a:[];}catch{return[];}}
+function setMyBundles(l){try{localStorage.setItem(MYB_KEY,JSON.stringify(l.slice(0,12)));return true;}catch{alert('無法儲存：瀏覽器不允許儲存資料（可能是無痕模式）。');return false;}}
+function saveMyBundle(){
+  const ids=Object.keys(uSelectedEq);
+  if(!ids.length){alert('先選好器材（和鏡頭搭配），再按「存成我的套組」。');return;}
+  const name=(prompt('幫這個套組取個名字（只有你自己看得到）：','')||'').trim().slice(0,20);
+  if(!name)return;
+  const items=ids.map(id=>({id,qty:Math.max(0,(+uSelectedEq[id]||0)-(uAutoLens[id]||0))})).filter(it=>it.qty>0);
+  const pairs=[];Object.keys(uLensPair).forEach(cam=>(uLensPair[cam]||[]).forEach(l=>{if(l&&uSelectedEq[cam])pairs.push({cam,lens:l});}));
+  const list=myBundles(),ex=list.findIndex(x=>x.name===name);
+  if(ex>=0){if(!confirm('已經有一個叫「'+name+'」的套組，要用目前選的內容覆蓋嗎？'))return;}
+  else if(list.length>=12){alert('我的套組最多 12 個，請先刪除不用的。');return;}
+  const item={id:ex>=0?list[ex].id:'my'+Date.now().toString(36),name,icon:'⭐',desc:'',items,pairs,mine:true};
+  if(ex>=0)list[ex]=item;else list.push(item);
+  if(setMyBundles(list)){renderUBundles();const m=document.getElementById('ub-bundle-msg');if(m){m.className='bundle-msg ok';m.innerHTML='✅ 已存成「'+helpEsc(name)+'」，下次點一下就能加入（只有你這台裝置看得到）。';m.style.display='block';}}
+}
+function delMyBundle(id){
+  const b=myBundles().find(x=>x.id===id);if(!b)return;
+  if(!confirm('刪除我的套組「'+b.name+'」？'))return;
+  setMyBundles(myBundles().filter(x=>x.id!==id));renderUBundles();
+}
 function renderUBundles(){
   const el=document.getElementById('ub-bundles');if(!el)return;
-  const list=pubBundles.filter(b=>b.items.some(it=>pubEquipment.some(e=>e.id===it.id)));
-  if(!list.length){el.style.display='none';return;}
+  const have=it=>pubEquipment.some(e=>e.id===it.id);
+  const list=pubBundles.filter(b=>b.items.some(have));
+  const mine=myBundles().filter(b=>(b.items||[]).some(have));
+  if(!list.length&&!mine.length){el.style.display='none';return;}
   el.style.display='block';
-  el.innerHTML=`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>{
-    const n=b.items.filter(it=>pubEquipment.some(e=>e.id===it.id)).length;
-    return`<button type="button" class="bundle-chip" onclick="uApplyBundle('${b.id}')" title="${helpEsc(b.desc||'')}"><span class="bi">${helpEsc(b.icon||'🧰')}</span><span class="bt"><b>${helpEsc(b.name)}</b><small>${n} 項${b.desc?'・'+helpEsc(b.desc):''}</small></span></button>`;
-  }).join('')}</div><div id="ub-bundle-msg" class="bundle-msg" style="display:none"></div>`;
+  const chip=(b,own)=>{
+    const n=b.items.filter(have).length,pr=(b.pairs||[]).length;
+    return`<span class="bundle-wrap"><button type="button" class="bundle-chip" onclick="uApplyBundle('${b.id}')" title="${helpEsc(b.desc||'')}"><span class="bi">${helpEsc(b.icon||'🧰')}</span><span class="bt"><b>${helpEsc(b.name)}</b><small>${n} 項${pr?`・${pr} 組搭配鏡頭`:''}${b.desc?'・'+helpEsc(b.desc):''}</small></span></button>${own?`<button type="button" class="bundle-x" title="刪除" onclick="delMyBundle('${b.id}')">✕</button>`:''}</span>`;
+  };
+  el.innerHTML=(list.length?`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>chip(b,false)).join('')}</div>`:'')+
+    (mine.length?`<div class="bundle-label" style="margin-top:${list.length?10:0}px">⭐ 我的套組<small style="font-weight:400;color:#94a3b8">　只有你這台裝置看得到</small></div><div class="bundle-row">${mine.map(b=>chip(b,true)).join('')}</div>`:'')+
+    `<div id="ub-bundle-msg" class="bundle-msg" style="display:none"></div>`;
 }
 function uApplyBundle(bid){
-  const b=pubBundles.find(x=>x.id===bid);if(!b)return;
+  const b=pubBundles.find(x=>x.id===bid)||myBundles().find(x=>x.id===bid);
+  if(b)uApplyBundleObj(b);
+}
+function uApplyBundleObj(b){
   const msg=document.getElementById('ub-bundle-msg');
   const show=(html,kind)=>{msg.className='bundle-msg '+(kind||'');msg.innerHTML=html;msg.style.display='block';};
   const cat=document.getElementById('ub-cat').value;
   if(!cat){show('請先選擇上面的「借用類別」，再按套組。','warn');return;}
   const start=document.getElementById('ub-start').value,end=document.getElementById('ub-end').value;
   const hasTime=start&&end&&new Date(end)>new Date(start);
-  const effectiveCat=(cat==='personal'&&isCurrentUserOfficer())?'task':cat;
-  const okAllow=e=>{
-    if(e.eqStatus==='disabled'||e.eqStatus==='lost')return false;
-    if(effectiveCat==='task'&&cat==='personal')return(e.allow||[]).includes('personal')||(e.allow||[]).includes('task');
-    return(e.allow||[]).includes(effectiveCat);
-  };
-  const added=[],skipped=[];
+  const added=[],skipped=[],paired=[];
   b.items.forEach(it=>{
     const e=pubEquipment.find(x=>x.id===it.id);if(!e)return;
-    if(!okAllow(e)){skipped.push(e.name+'（這個借用類別不能借）');return;}
+    if(!uAllowedForCat(e,cat)){skipped.push(e.name+'（這個借用類別不能借）');return;}
     const usable=(e.usableQty!=null?e.usableQty:e.qty);
     const avail=hasTime?getUAvail(e.id,start,end):usable;
     const cur=uSelectedEq[e.id]||0,room=Math.max(0,avail-cur),add=Math.min(it.qty,room);
@@ -1142,11 +1172,27 @@ function uApplyBundle(bid){
     uSelectedEq[e.id]=cur+add;added.push(e.name+(add>1?'×'+add:''));
     if(add<it.qty)skipped.push(e.name+`（只加了 ${add} 件，少 ${it.qty-add} 件）`);
   });
+  // 鏡頭搭配：套組裡設定好「哪支鏡頭配哪台機身」
+  (b.pairs||[]).forEach(pr=>{
+    const cam=pubEquipment.find(x=>x.id===pr.cam),lens=pubEquipment.find(x=>x.id===pr.lens);
+    if(!cam||!lens)return;
+    const n=uSelectedEq[cam.id]||0,arr=uLensPair[cam.id]=uLensPair[cam.id]||[];
+    let idx=-1;for(let i=0;i<n;i++){if(!arr[i]){idx=i;break;}}
+    if(idx<0){skipped.push(`${lens.name}（${cam.name} 沒有空的機身可搭配）`);return;}
+    if(!uAllowedForCat(lens,cat)){skipped.push(lens.name+'（這個借用類別不能借）');return;}
+    if(lensFit(cam,lens)===0){skipped.push(`${lens.name}（卡口和 ${cam.name} 不合）`);return;}
+    const usable=(lens.usableQty!=null?lens.usableQty:lens.qty);
+    const avail=hasTime?getUAvail(lens.id,start,end):usable;
+    const pc=Object.values(uLensPair).reduce((s,a)=>s+a.filter(x=>x===lens.id).length,0),sel=uSelectedEq[lens.id]||0;
+    if(pc+1>sel&&sel+1>avail){skipped.push(lens.name+(hasTime?'（這個時段已被借完）':'（沒有可用數量）'));return;}
+    uSetLensPair(cam.id,idx,lens.id);paired.push(`${cam.name} ＋ ${lens.name}`);
+  });
   renderUEqList();renderUSelected();
-  let html=added.length?`✅ 已加入「${helpEsc(b.name)}」：${helpEsc(added.join('、'))}`:`沒有加入任何器材。`;
+  let html=(added.length||paired.length)?`✅ 已加入「${helpEsc(b.name)}」：${helpEsc(added.join('、')||'（無額外器材）')}`:'沒有加入任何器材。';
+  if(paired.length)html+=`<br>🔭 搭配：${helpEsc(paired.join('、'))}`;
   if(skipped.length)html+=`<br>⚠ 沒加到：${helpEsc(skipped.join('、'))}`;
-  if(added.length&&!hasTime)html+=`<br>⏱ 你還沒填借用時間，填好後請再確認每項器材是否可借。`;
-  show(html,added.length?(skipped.length?'warn':'ok'):'warn');
+  if((added.length||paired.length)&&!hasTime)html+=`<br>⏱ 你還沒填借用時間，填好後請再確認每項器材是否可借。`;
+  show(html,(added.length||paired.length)?(skipped.length?'warn':'ok'):'warn');
 }
 
 // ── 安裝成手機 App（Android 可一鍵；iPhone 要用「分享 → 加入主畫面」）──

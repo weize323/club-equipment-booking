@@ -882,7 +882,8 @@ function cleanBundles(v){
     icon:String(b&&b.icon||'').trim().slice(0,4),
     desc:String(b&&b.desc||'').trim().slice(0,80),
     hidden:!!(b&&b.hidden),
-    items:(Array.isArray(b&&b.items)?b.items:[]).slice(0,40).map(it=>({id:String(it&&it.id||'').slice(0,64),qty:Math.max(1,Math.min(99,parseInt(it&&it.qty)||1))})).filter(it=>it.id)
+    items:(Array.isArray(b&&b.items)?b.items:[]).slice(0,40).map(it=>({id:String(it&&it.id||'').slice(0,64),qty:Math.max(1,Math.min(99,parseInt(it&&it.qty)||1))})).filter(it=>it.id),
+    pairs:(Array.isArray(b&&b.pairs)?b.pairs:[]).slice(0,40).map(pr=>({cam:String(pr&&pr.cam||'').slice(0,64),lens:String(pr&&pr.lens||'').slice(0,64)})).filter(pr=>pr.cam&&pr.lens)
   })).filter(b=>b.name);
 }
 function getSiteHelp(){return db.siteHelp?cleanSiteHelp(db.siteHelp):JSON.parse(JSON.stringify(DEFAULT_SITE_HELP));}

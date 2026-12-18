@@ -2255,7 +2255,7 @@ function renderBundleChips(){
   el.style.display='block';
   el.innerHTML=`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>{
     const n=b.items.filter(it=>equipment.some(e=>e.id===it.id)).length;
-    return`<button type="button" class="bundle-chip" onclick="applyBundle('${b.id}')"><span class="bi">${escHtml(b.icon||'🧰')}</span><span class="bt"><b>${escHtml(b.name)}</b><small>${n} 項${b.desc?'・'+escHtml(b.desc):''}</small></span></button>`;
+    return`<button type="button" class="bundle-chip" onclick="applyBundle('${b.id}')"><span class="bi">${escHtml(b.icon||'🧰')}</span><span class="bt"><b>${escHtml(b.name)}</b><small>${n} 項${(b.pairs||[]).length?`・${b.pairs.length} 組搭配鏡頭`:''}${b.desc?'・'+escHtml(b.desc):''}</small></span></button>`;
   }).join('')}</div><div id="bundle-msg" class="bundle-msg" style="display:none"></div>`;
 }
 function applyBundle(bid){
@@ -2285,11 +2285,27 @@ function applyBundle(bid){
     selectedEq[e.id]=cur+add;added.push(e.name+(add>1?'×'+add:''));
     if(add<it.qty)skipped.push(e.name+`（只加了 ${add} 件，少 ${it.qty-add} 件）`);
   });
+  const paired=[];
+  (b.pairs||[]).forEach(pr=>{
+    const cam=equipment.find(x=>x.id===pr.cam),lens=equipment.find(x=>x.id===pr.lens);
+    if(!cam||!lens)return;
+    const n=selectedEq[cam.id]||0,arr=lensPair[cam.id]=lensPair[cam.id]||[];
+    let idx=-1;for(let i=0;i<n;i++){if(!arr[i]){idx=i;break;}}
+    if(idx<0){skipped.push(`${lens.name}（${cam.name} 沒有空的機身可搭配）`);return;}
+    if(!okAllow(lens)){skipped.push(lens.name+'（這個借用類別不能借）');return;}
+    if(lensFit(cam,lens)===0){skipped.push(`${lens.name}（卡口和 ${cam.name} 不合）`);return;}
+    const usable=(lens.usableQty!=null?lens.usableQty:lens.qty);
+    const avail=hasTime?getAvail(lens.id,start,end):usable;
+    const pc=Object.values(lensPair).reduce((s,a)=>s+a.filter(x=>x===lens.id).length,0),sel=selectedEq[lens.id]||0;
+    if(pc+1>sel&&sel+1>avail){skipped.push(lens.name+(hasTime?'（這個時段已被借完）':'（沒有可用數量）'));return;}
+    setLensPair(cam.id,idx,lens.id);paired.push(`${cam.name} ＋ ${lens.name}`);
+  });
   renderEqList();renderSelected();
-  let html=added.length?`✅ 已加入「${escHtml(b.name)}」：${escHtml(added.join('、'))}`:'沒有加入任何器材。';
+  let html=(added.length||paired.length)?`✅ 已加入「${escHtml(b.name)}」：${escHtml(added.join('、')||'（無額外器材）')}`:'沒有加入任何器材。';
+  if(paired.length)html+=`<br>🔭 搭配：${escHtml(paired.join('、'))}`;
   if(skipped.length)html+=`<br>⚠ 沒加到：${escHtml(skipped.join('、'))}`;
-  if(added.length&&!hasTime)html+='<br>⏱ 還沒填借用時間，填好後請再確認每項器材是否可借。';
-  show(html,added.length?(skipped.length?'warn':'ok'):'warn');
+  if((added.length||paired.length)&&!hasTime)html+='<br>⏱ 還沒填借用時間，填好後請再確認每項器材是否可借。';
+  show(html,(added.length||paired.length)?(skipped.length?'warn':'ok'):'warn');
 }
 async function loadBundlesSettings(){
   const box=document.getElementById('bundles-settings-box');if(box&&!bundlesEdit)box.innerHTML='<div class="text-muted">載入中…</div>';
@@ -2303,8 +2319,22 @@ function bdToggle(i){bundlesEdit[i].hidden=!bundlesEdit[i].hidden;renderBundlesS
 function bdDel(i){if(!confirm('刪除套組「'+(bundlesEdit[i].name||'')+'」？（按「儲存」後才會生效；器材本身不會被刪）'))return;bundlesEdit.splice(i,1);renderBundlesSettings();}
 function bdAdd(){bundlesEdit.push({id:'b'+Date.now().toString(36),name:'新套組',icon:'🧰',desc:'',hidden:false,items:[]});renderBundlesSettings();}
 function bdAddItem(i,id){if(!id)return;const b=bundlesEdit[i];const ex=b.items.find(x=>x.id===id);if(ex)ex.qty=Math.min(99,ex.qty+1);else b.items.push({id,qty:1});renderBundlesSettings();}
-function bdDelItem(i,j){bundlesEdit[i].items.splice(j,1);renderBundlesSettings();}
+function bdDelItem(i,j){const b=bundlesEdit[i],id=b.items[j].id;b.items.splice(j,1);b.pairs=(b.pairs||[]).filter(p=>p.cam!==id);renderBundlesSettings();}
+function bdAddPair(i){
+  const b=bundlesEdit[i];b.pairs=b.pairs||[];
+  const cam=b.items.map(it=>equipment.find(e=>e.id===it.id)).find(e=>e&&eqRole(e)==='camera');
+  if(!cam){alert('這個套組裡還沒有「相機」。請先在上面加入相機，才能設定搭配的鏡頭。');return;}
+  b.pairs.push({cam:cam.id,lens:''});renderBundlesSettings();
+}
+function bdPairSet(i,k,key,v){const p=bundlesEdit[i].pairs[k];if(!p)return;p[key]=v;if(key==='cam'){const c=equipment.find(e=>e.id===v),l=equipment.find(e=>e.id===p.lens);if(c&&l&&lensFit(c,l)===0)p.lens='';}renderBundlesSettings();}
+function bdDelPair(i,k){bundlesEdit[i].pairs.splice(k,1);renderBundlesSettings();}
+function bdLensOptions(camId,selId){
+  const cam=equipment.find(e=>e.id===camId);
+  const lenses=equipment.filter(e=>eqRole(e)==='lens'&&(!cam||lensFit(cam,e)>0));
+  return '<option value="">（選擇鏡頭）</option>'+lenses.map(l=>`<option value="${escHtml(l.id)}" ${l.id===selId?'selected':''}>${escHtml(l.name)}${l.mount?'（'+escHtml(l.mount)+'）':''}</option>`).join('');
+}
 async function bdSave(){
+  bundlesEdit.forEach(b=>{b.pairs=(b.pairs||[]).filter(p=>p.cam&&p.lens);});
   try{const d=await api('/api/admin/bundles',{method:'PUT',body:JSON.stringify({value:bundlesEdit})});bundlesEdit=d.bundles;adminBundles=d.bundles;renderBundleChips();renderBundlesSettings();alert('已儲存！借用端重新整理後就會看到套組。');}
   catch(e){alert('儲存失敗：'+(e.message||''));}
 }
@@ -2334,6 +2364,9 @@ function renderBundlesSettings(){
       <span class="text-muted">數量</span><input type="number" min="1" max="99" value="${it.qty}" style="width:64px" onchange="bdItemSet(${i},${j},'qty',this.value)">
       <button type="button" class="btn btn-sm btn-danger" onclick="bdDelItem(${i},${j})">✕</button></div>`;}).join('')}
     <select onchange="bdAddItem(${i},this.value);this.value=''" style="margin-top:4px"><option value="">＋ 加入器材到這個套組…</option>${bdEqOptions('')}</select>
+    <div class="bd-pairs"><div class="text-muted" style="font-size:12px;margin:8px 0 4px">🔭 鏡頭搭配（選用）：指定哪支鏡頭配哪台機身；一台相機要配幾支鏡頭，就加幾組。鏡頭會自動一起加入，不用另外放進上面的清單。</div>
+    ${(b.pairs||[]).map((p,k)=>`<div class="bd-item"><select onchange="bdPairSet(${i},${k},'cam',this.value)">${b.items.map(it=>equipment.find(e=>e.id===it.id)).filter(e=>e&&eqRole(e)==='camera').map(e=>`<option value="${escHtml(e.id)}" ${e.id===p.cam?'selected':''}>${escHtml(e.name)}</option>`).join('')||'<option value="">（套組裡沒有相機）</option>'}</select><span class="text-muted">配</span><select onchange="bdPairSet(${i},${k},'lens',this.value)">${bdLensOptions(p.cam,p.lens)}</select><button type="button" class="btn btn-sm btn-danger" onclick="bdDelPair(${i},${k})">✕</button></div>`).join('')}
+    <button type="button" class="btn btn-sm" onclick="bdAddPair(${i})">＋ 加一組搭配</button></div>
     ${b.hidden?'<div class="text-muted" style="font-size:11px;margin-top:4px">這個套組目前隱藏，社員看不到。</div>':''}
   </div>`).join('')||'<div class="opt-empty">還沒有套組，按下面「＋ 新增套組」開始。</div>'}
   <button type="button" class="btn btn-sm" style="margin:6px 0 10px" onclick="bdAdd()">＋ 新增套組</button>
