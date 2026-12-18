@@ -2822,7 +2822,7 @@ function lensPairHtml(){
         return`<option value="${l.id}" ${cur===l.id?'selected':''} ${full?'disabled':''}>${escHtml(l.name)}${l.mount?'（'+escHtml(l.mount)+'）':''}${lensFit(cam,l)===1?' ·卡口未標示':''}${full?' (此時段已滿)':''}</option>`;
       };
       out+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><span style="min-width:90px;font-size:12px;color:#6b7280">${escHtml(cam.name)}${selectedEq[cam.id]>1?' 第'+(i+1)+'台':''}</span>
-        <select onchange="setLensPair('${cam.id}',${i},this.value)" style="flex:1;padding:4px 6px;font-size:12px"><option value="" ${!cur?'selected':''}>（不搭配鏡頭，只借機身）</option>${lenses.map(opt).join('')}</select></div>`;
+        <select onchange="hideBundleMsg();setLensPair('${cam.id}',${i},this.value)" style="flex:1;padding:4px 6px;font-size:12px"><option value="" ${!cur?'selected':''}>（不搭配鏡頭，只借機身）</option>${lenses.map(opt).join('')}</select></div>`;
     }
   });
   if(!out)return'';
@@ -2997,7 +2997,9 @@ function renderEqList(){
   }).join('');
 }
 
+function hideBundleMsg(){const m=document.getElementById('bundle-msg');if(m)m.style.display='none';}
 function changeEq(id,delta){
+  hideBundleMsg();
   const start=document.getElementById('b-start').value,end=document.getElementById('b-end').value;
   const hasTime=start&&end&&new Date(end)>new Date(start);
   const eqObj=equipment.find(x=>x.id===id)||{qty:0,usableQty:0};

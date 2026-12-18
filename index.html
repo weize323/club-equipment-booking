@@ -770,7 +770,9 @@ function toggleSchTip(eqId,btn){
   const el=document.getElementById('sch-tip-'+eqId);
   if(el)el.style.display=el.style.display==='none'?'block':'none';
 }
+function hideUBundleMsg(){const m=document.getElementById('ub-bundle-msg');if(m)m.style.display='none';}
 function uChangeEq(id,delta){
+  hideUBundleMsg();
   const start=document.getElementById('ub-start').value,end=document.getElementById('ub-end').value;
   const hasTime=start&&end&&new Date(end)>new Date(start);
   const eqObj=pubEquipment.find(x=>x.id===id)||{qty:0,usableQty:0};
@@ -839,7 +841,7 @@ function uLensPairHtml(){
       };
       out+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
         <span style="min-width:90px;font-size:12px;color:#6b7280">${cam.name}${uSelectedEq[cam.id]>1?' 第'+(i+1)+'台':''}</span>
-        <select onchange="uSetLensPair('${cam.id}',${i},this.value)" style="flex:1;padding:4px 6px;font-size:12px;border:1px solid #cbd5e1;border-radius:5px">
+        <select onchange="hideUBundleMsg();uSetLensPair('${cam.id}',${i},this.value)" style="flex:1;padding:4px 6px;font-size:12px;border:1px solid #cbd5e1;border-radius:5px">
           <option value="" ${!cur?'selected':''}>（不搭配鏡頭，只借機身）</option>
           ${lenses.map(opt).join('')}
         </select></div>`;
