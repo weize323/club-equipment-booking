@@ -157,6 +157,13 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 .mt-tag{background:#eef2ff;color:#4338ca;border-radius:6px;padding:0 6px;font-size:11px}
 .mt-st{color:#059669;font-size:11px}.mt-st.p{color:#d97706}
 .mt-empty,.mt-note{font-size:12px;color:#94a3b8;padding:8px 0;line-height:1.6}
+/* 查詢結果分頁 */
+.res-tabs{display:flex;gap:6px;background:#e2e8f0;border-radius:14px;padding:4px;margin-bottom:14px}
+.res-tab{flex:1;border:none;background:transparent;border-radius:11px;padding:9px 6px;font-size:13px;font-weight:600;color:#64748b;cursor:pointer;font-family:inherit;width:auto;white-space:nowrap}
+.res-tab.active{background:#fff;color:var(--accent-d);box-shadow:0 2px 8px rgba(15,23,42,.12)}
+.res-n{margin-left:5px;background:#cbd5e1;color:#334155;border-radius:99px;font-size:11px;padding:0 7px}
+.res-tab.active .res-n{background:#dbeafe;color:#1d4ed8}
+@media(max-width:420px){.res-tab{font-size:12px;padding:9px 2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* 使用說明 */
 .help-hint{align-items:center;justify-content:space-between;gap:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1e3a8a}
@@ -303,12 +310,19 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
         <div style="font-size:15px;font-weight:600;color:#1e293b" id="result-greeting"></div>
         <button class="btn btn-sm btn-outline" onclick="doLogout()">切換帳號</button>
       </div>
-      <div id="my-task-card"></div>
-      <div id="result-list"></div>
-      <div class="card">
-        <div class="card-title">📅 查詢器材借用時段</div>
-        <input class="search-box" type="text" id="sch-search2" placeholder="搜尋器材名稱..." oninput="renderEqScheduleList('sch-search2','sch-eq-list2')">
-        <div id="sch-eq-list2" style="max-height:260px;overflow-y:auto"></div>
+      <div class="res-tabs" id="res-tabs">
+        <button type="button" class="res-tab active" data-rt="rec" onclick="setResTab('rec')">📋 借用紀錄<span class="res-n" id="res-n-rec"></span></button>
+        <button type="button" class="res-tab" data-rt="task" id="res-tab-task" onclick="setResTab('task')">🎬 社內任務</button>
+        <button type="button" class="res-tab" data-rt="sch" onclick="setResTab('sch')">📅 查器材時段</button>
+      </div>
+      <div id="res-p-rec"><div id="result-list"></div></div>
+      <div id="res-p-task" style="display:none"><div id="my-task-card"></div></div>
+      <div id="res-p-sch" style="display:none">
+        <div class="card">
+          <div class="card-title">📅 查詢器材借用時段</div>
+          <input class="search-box" type="text" id="sch-search2" placeholder="搜尋器材名稱..." oninput="renderEqScheduleList('sch-search2','sch-eq-list2')">
+          <div id="sch-eq-list2" style="max-height:min(60vh,520px);overflow-y:auto"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -325,7 +339,7 @@ async function cloudJson(url,opts={}){
 
 // ═══ STATE (in-memory from server) ═══
 let pubRedeemThreshold=3;
-let verifiedInfo=null;
+let verifiedInfo=null,resTab='rec';
 let pubEquipment=[],pubRecords=[],pubPlaceholders={},pubLocations=[],pubCatOrder=[],pubCategories=[];
 
 const TZ='Asia/Taipei';
@@ -491,6 +505,7 @@ function showResults(){
   document.getElementById('result-section').style.display='block';
   document.getElementById('result-greeting').textContent=verifiedUser.name+' 的借用紀錄';
   renderMyTaskCard();
+  {const has=!!document.getElementById('my-task-card').innerHTML.trim();const tt=document.getElementById('res-tab-task');tt.style.display=has?'':'none';if(has){const c=pubCategories.find(z=>z.id==='task');tt.textContent='🎬 '+(c?c.name:'社內任務');}if(!has&&resTab==='task')resTab='rec';}
   const myRecs=pubRecords.filter(r=>r.name===verifiedUser.name&&r.sid===verifiedUser.sid);
   if(!myRecs.length){
     document.getElementById('result-list').innerHTML='<div class="card" style="text-align:center;padding:24px;color:#94a3b8">尚無借用紀錄</div>';
@@ -518,10 +533,11 @@ function showResults(){
       </div>`;
     }).join('');
   }
-  renderEqScheduleList('sch-search2','sch-eq-list2');
+  const rn=document.getElementById('res-n-rec');if(rn)rn.textContent=myRecs.length?String(myRecs.length):'';
+  setResTab(resTab);
 }
 function doLogout(){
-  verifiedUser=null;verifiedInfo=null;
+  verifiedUser=null;verifiedInfo=null;resTab='rec';
   document.getElementById('verify-section').style.display='block';
   document.getElementById('result-section').style.display='none';
   ['v-name','v-sid','v-phone'].forEach(id=>document.getElementById(id).value='');
@@ -1038,6 +1054,14 @@ function renderHelp(){
   document.getElementById('help-list').innerHTML=(siteHelp.steps||[]).map((s,i)=>`<details class="help-step"${i===0?' open':''}>
     <summary><span class="help-ic">${helpEsc(s.icon||'📌')}</span><span class="help-tt">${helpEsc(helpFill(s.title))}</span></summary>
     <div class="help-body">${helpBodyHtml(s.body)}</div></details>`).join('');
+}
+
+// 查詢結果頁的分頁：借用紀錄／社內任務／查器材時段（不用再往下捲很久）
+function setResTab(t){
+  resTab=t;
+  ['rec','task','sch'].forEach(k=>{const p=document.getElementById('res-p-'+k);if(p)p.style.display=k===t?'block':'none';});
+  document.querySelectorAll('#res-tabs .res-tab').forEach(b=>b.classList.toggle('active',b.dataset.rt===t));
+  if(t==='sch')renderEqScheduleList('sch-search2','sch-eq-list2');
 }
 
 // ── 我的社內任務：拍攝場次／拍了哪幾場／可兌換／已兌換（資料來自伺服器驗證後回傳）──
