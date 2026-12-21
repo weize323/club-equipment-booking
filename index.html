@@ -169,6 +169,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:auto}
 .bundle-x:hover{background:#fee2e2;color:#dc2626;border-color:#fca5a5}
 .mini-btn{border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;width:auto}
 .mini-btn:hover{background:#e0e7ff}
+.bundle-more{margin-top:8px;background:none;border:1px dashed #c7d2fe;color:#6366f1;border-radius:10px;padding:6px 14px;cursor:pointer;font-size:12px;font-family:inherit}.bundle-more:hover{background:#eef2ff}
 .bundle-i{margin-left:-6px;border:1px solid #c7d2fe;background:#fff;color:#6366f1;border-radius:0 12px 12px 0;padding:0 9px;cursor:pointer;font-size:14px;font-family:inherit}.bundle-i.on,.bundle-i:hover{background:#e0e7ff}
 .bundle-wrap .bundle-chip{border-radius:12px 0 0 12px;position:relative;z-index:1}
 .bundle-e{position:absolute;top:-6px;right:14px;width:20px;height:20px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;color:#64748b;font-size:10px;cursor:pointer;padding:0;line-height:1;display:flex;align-items:center;justify-content:center;z-index:2}.bundle-e:hover{background:#dbeafe;color:#2563eb}
@@ -643,6 +644,7 @@ function setUDefaultTimes(){
   if(!el2.value)el2.value=fmtDTL(new Date(now.getTime()+7*24*60*60*1000));
 }
 function onUCatChange(){
+  uBundleQ='';uBundleAll=false;
   uSelectedEq={};uAssignedCards={};uLensPair={};uAutoLens={};uUsedBundles=new Set();
   renderUBundles(true);
   const cat=document.getElementById('ub-cat').value;
@@ -1136,7 +1138,8 @@ async function cancelMyRecord(id){
 }
 
 // ── 借用套組：一鍵把一整組器材加入「已選器材」（套組內容由後台設定）──
-let pubBundles=[],officerBundles=[],uUsedBundles=new Set(),uBundleOpen='';
+let pubBundles=[],officerBundles=[],uUsedBundles=new Set(),uBundleOpen='',uBundleAll=false,uBundleQ='';
+const UB_LIMIT=4;
 async function loadBundles(){
   try{const d=await cloudJson('/api/bundles');pubBundles=d.bundles||[];}catch{pubBundles=[];}
   renderUBundles();
@@ -1259,20 +1262,32 @@ function renderUBundles(resetMsg){
   if(resetMsg){const m=document.getElementById('ub-bundle-msg');if(m)m.style.display='none';uBundleOpen='';}
   const cat=(document.getElementById('ub-cat')||{}).value||'';
   const have=it=>pubEquipment.some(e=>e.id===it.id);
-  const list=pubBundles.concat(officerBundles).filter(b=>b.items.some(have)&&bundleShows(b,cat));
-  const mine=myBundles().filter(b=>(b.items||[]).some(have)&&bundleShows(b,cat));
-  const recent=recentBundles();
+  let list=pubBundles.concat(officerBundles).filter(b=>b.items.some(have)&&bundleShows(b,cat));
+  let mine=myBundles().filter(b=>(b.items||[]).some(have)&&bundleShows(b,cat));
+  let recent=recentBundles();
   if(!list.length&&!mine.length&&!recent.length){el.style.display='none';return;}
   el.style.display='block';
+  const total=list.length+mine.length;
+  const q=uBundleQ.trim().toLowerCase();
+  if(q){const hit=b=>((b.name||'')+' '+(b.desc||'')).toLowerCase().includes(q);list=list.filter(hit);mine=mine.filter(hit);recent=recent.filter(hit);}
+  let more=0;
+  if(!q&&!uBundleAll){
+    if(list.length>UB_LIMIT){more+=list.length-UB_LIMIT;list=list.slice(0,UB_LIMIT);}
+    if(mine.length>UB_LIMIT){more+=mine.length-UB_LIMIT;mine=mine.slice(0,UB_LIMIT);}
+  }
+  const hadFocus=document.activeElement&&document.activeElement.id==='ub-bq',caret=hadFocus?document.activeElement.selectionStart:0;
   const chip=(b,own)=>{
     const n=b.items.filter(have).length,pr=(b.pairs||[]).length;
     return`<span class="bundle-wrap"><button type="button" class="bundle-chip" onclick="uApplyBundle('${b.id}')" title="${helpEsc(b.desc||'')}"><span class="bi">${helpEsc(b.icon||'🧰')}</span><span class="bt"><b>${helpEsc(b.name)}${b.officerOnly?' <i class="b-off">幹部</i>':''}</b><small>${n} 項${pr?`・${pr} 組搭配鏡頭`:''}${b.desc?'・'+helpEsc(b.desc):''}</small>${uBundleBadge(b)}</span></button><button type="button" class="bundle-i${uBundleOpen===b.id?' on':''}" title="查看內容" onclick="uBundleInfo('${b.id}')">ⓘ</button>${own?`<button type="button" class="bundle-e" title="編輯" onclick="editMyBundle('${b.id}')">✎</button><button type="button" class="bundle-x" title="刪除" onclick="delMyBundle('${b.id}')">✕</button>`:''}</span>`;
   };
   const open=uBundleOpen?lookupBundle(uBundleOpen):null;
-  chips.innerHTML=(list.length?`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>chip(b,false)).join('')}</div>`:'')+
+  chips.innerHTML=(total>6?`<input type="text" id="ub-bq" class="search-box" style="margin-bottom:8px" placeholder="🔍 搜尋套組…" value="${helpEsc(uBundleQ)}" oninput="uBundleQ=this.value;renderUBundles()">`:'')+(list.length?`<div class="bundle-label">⚡ 套組・一鍵加入</div><div class="bundle-row">${list.map(b=>chip(b,false)).join('')}</div>`:'')+
     (recent.length?`<div class="bundle-label" style="margin-top:${list.length?10:0}px">🔁 再借一次<small style="font-weight:400;color:#94a3b8">　用你之前借過的器材</small></div><div class="bundle-row">${recent.map(b=>chip(b,false)).join('')}</div>`:'')+
     (mine.length?`<div class="bundle-label" style="margin-top:${(list.length||recent.length)?10:0}px">⭐ 我的套組<small style="font-weight:400;color:#94a3b8">　${myBServer?'存在你的帳號':'只存在這台裝置'}</small></div><div class="bundle-row">${mine.map(b=>chip(b,true)).join('')}</div>`:'')+
+    (more?`<button type="button" class="bundle-more" onclick="uBundleAll=true;renderUBundles()">看全部（還有 ${more} 個）▾</button>`:(uBundleAll&&total>UB_LIMIT*2&&!q?`<button type="button" class="bundle-more" onclick="uBundleAll=false;renderUBundles()">收合 ▴</button>`:''))+
+    ((q&&!list.length&&!mine.length&&!recent.length)?'<div class="bi-hint">找不到符合的套組</div>':'')+
     (open?uBundleInfoHtml(open):'');
+  if(hadFocus){const n=document.getElementById('ub-bq');if(n){n.focus();try{n.setSelectionRange(caret,caret);}catch{}}}
 }
 function uApplyBundle(bid){
   const b=lookupBundle(bid);

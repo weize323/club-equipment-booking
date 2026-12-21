@@ -819,6 +819,7 @@ const AUDIT_RULES=[
   ['PUT',/^\/api\/admin\/site-help$/,'修改借用端使用說明'],
   ['POST',/^\/api\/admin\/site-help\/reset$/,'還原借用端使用說明'],
   ['PUT',/^\/api\/admin\/bundles$/,'修改借用套組'],
+  ['POST',/^\/api\/admin\/bundles\/restore$/,'還原借用套組到上次儲存前'],
   ['POST',/^\/api\/admin\/import-legacy$/,'匯入舊資料'],
 ];
 function auditIp(req){return String(req.headers['x-forwarded-for']||(req.socket&&req.socket.remoteAddress)||'').split(',')[0].trim().slice(0,45);}
@@ -1478,15 +1479,27 @@ const server=http.createServer(async(req,res)=>{
     // ── Admin: 借用套組編輯（只動 db.bundles）──
     if(m==='GET'&&p==='/api/admin/bundles'){
       if(!isAdmin(req))return json(res,401,{error:'未登入'});
-      return json(res,200,{bundles:cleanBundles(db.bundles)});
+      return json(res,200,{bundles:cleanBundles(db.bundles),hasPrev:Array.isArray(db.bundlesPrev),prevAt:db.bundlesPrevAt||null});
     }
     if(m==='PUT'&&p==='/api/admin/bundles'){
       if(!isAdmin(req))return json(res,401,{error:'未登入'});
       const b=(await bodyJSON(req)).value;
       if(!Array.isArray(b))return json(res,400,{error:'格式錯誤'});
-      db.bundles=cleanBundles(b);
+      const nb=cleanBundles(b);
+      // 內容真的有變才留一份「儲存前」的版本，供誤刪時還原（只保留上一版）
+      if(JSON.stringify(nb)!==JSON.stringify(cleanBundles(db.bundles))){db.bundlesPrev=cleanBundles(db.bundles);db.bundlesPrevAt=new Date().toISOString();}
+      db.bundles=nb;
       writeDB(db);
-      return json(res,200,{ok:true,bundles:db.bundles});
+      return json(res,200,{ok:true,bundles:db.bundles,hasPrev:Array.isArray(db.bundlesPrev),prevAt:db.bundlesPrevAt||null});
+    }
+    // 還原到上一次儲存前（再按一次可以換回來）
+    if(m==='POST'&&p==='/api/admin/bundles/restore'){
+      if(!isAdmin(req))return json(res,401,{error:'未登入'});
+      if(!Array.isArray(db.bundlesPrev))return json(res,400,{error:'沒有可還原的版本'});
+      const cur=cleanBundles(db.bundles);
+      db.bundles=cleanBundles(db.bundlesPrev);db.bundlesPrev=cur;db.bundlesPrevAt=new Date().toISOString();
+      writeDB(db);
+      return json(res,200,{ok:true,bundles:db.bundles,hasPrev:true,prevAt:db.bundlesPrevAt});
     }
     // ── Admin: 操作紀錄（只能看，不能刪）──
     if(m==='GET'&&p==='/api/admin/audit'){
