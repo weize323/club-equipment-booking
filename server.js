@@ -881,17 +881,21 @@ function cleanBundles(v){
     name:String(b&&b.name||'').trim().slice(0,20),
     icon:String(b&&b.icon||'').trim().slice(0,4),
     desc:String(b&&b.desc||'').trim().slice(0,80),
+    note:String(b&&b.note||'').trim().slice(0,200),
     hidden:!!(b&&b.hidden),
-    items:(Array.isArray(b&&b.items)?b.items:[]).slice(0,40).map(it=>({id:String(it&&it.id||'').slice(0,64),qty:Math.max(1,Math.min(99,parseInt(it&&it.qty)||1))})).filter(it=>it.id),
+    officerOnly:!!(b&&b.officerOnly),
+    semester:String(b&&b.semester||'').replace(/[^\w-]/g,'').slice(0,40),
+    items:(Array.isArray(b&&b.items)?b.items:[]).slice(0,40).map(it=>({id:String(it&&it.id||'').slice(0,64),qty:Math.max(1,Math.min(99,parseInt(it&&it.qty)||1)),optional:!!(it&&it.optional)})).filter(it=>it.id),
     cats:(Array.isArray(b&&b.cats)?b.cats:[]).map(c=>String(c).slice(0,40)).filter(Boolean).slice(0,12),
     pairs:(Array.isArray(b&&b.pairs)?b.pairs:[]).slice(0,40).map(pr=>({cam:String(pr&&pr.cam||'').slice(0,64),lens:String(pr&&pr.lens||'').slice(0,64)})).filter(pr=>pr.cam&&pr.lens)
   })).filter(b=>b.name);
 }
 // 社員的個人套組（伺服器版）：以「姓名＋學號＋電話」為鍵，每人最多 12 組；只存器材清單，不含其他個資。
 function myBKey(name,sid,phone){return name+'|'+sid+'|'+phone;}
-function cleanMyBundles(v){return cleanBundles(v).slice(0,12).map(b=>({id:b.id,name:b.name,icon:b.icon||'⭐',desc:'',items:b.items,pairs:b.pairs,cats:b.cats,mine:true}));}
+function cleanMyBundles(v){return cleanBundles(v).slice(0,12).map(b=>({id:b.id,name:b.name,icon:b.icon||'⭐',desc:'',items:b.items.map(it=>({id:it.id,qty:it.qty})),pairs:b.pairs,cats:b.cats,mine:true}));}
 function myBundlesOf(name,sid,phone){const m=db.myBundles||{};return Array.isArray(m[myBKey(name,sid,phone)])?m[myBKey(name,sid,phone)]:[];}
 function memberKnown(name,sid,phone){return !!(db.members.find(x=>x.name===name&&x.sid===sid&&x.phone===phone)||(db.records||[]).some(r=>r.name===name&&r.sid===sid&&r.phone===phone));}
+function bundleVisible(b){return !b.hidden&&b.items.length&&(!b.semester||b.semester===db.currentSemester);}
 function getSiteHelp(){return db.siteHelp?cleanSiteHelp(db.siteHelp):JSON.parse(JSON.stringify(DEFAULT_SITE_HELP));}
 
 const _fbHits=new Map();
@@ -1469,7 +1473,7 @@ const server=http.createServer(async(req,res)=>{
 
     // ── Public: 借用套組（不含被隱藏的）──
     if(m==='GET'&&p==='/api/bundles'){
-      return json(res,200,{bundles:cleanBundles(db.bundles).filter(b=>!b.hidden&&b.items.length)});
+      return json(res,200,{bundles:cleanBundles(db.bundles).filter(b=>bundleVisible(b)&&!b.officerOnly)});
     }
     // ── Admin: 借用套組編輯（只動 db.bundles）──
     if(m==='GET'&&p==='/api/admin/bundles'){
@@ -2663,6 +2667,8 @@ const server=http.createServer(async(req,res)=>{
           const cam=db.equipment.find(x=>x.id===pr.cameraId),lens=db.equipment.find(x=>x.id===pr.lensId);
           return cam&&lens&&inRec(pr.cameraId)&&inRec(pr.lensId)&&eqRole(cam)==='camera'&&eqRole(lens)==='lens'&&lensFit(cam,lens)>0;
         }).slice(0,30).map(pr=>({cameraId:String(pr.cameraId),lensId:String(pr.lensId)})),
+        // 用了哪些公用套組（只記存在的套組 id，供後台統計）
+        bundles:(Array.isArray(b.bundles)?b.bundles:[]).map(x=>String(x)).filter(x=>(db.bundles||[]).some(z=>z&&z.id===x)).slice(0,10),
         status:'pending',returnedItems:[],
         createdAt:new Date().toISOString()
       };
@@ -2705,7 +2711,7 @@ const server=http.createServer(async(req,res)=>{
       });
       tasks.sort((x,y)=>String(y.start).localeCompare(String(x.start)));
       const redeemUses=recs.filter(r=>r.redeemCounted&&r.status!=='rejected').map(r=>({id:r.id,start:r.start,status:r.status,items:(r.equipment||[]).map(e=>e.name).slice(0,3).join('、')})).sort((x,y)=>String(y.start).localeCompare(String(x.start)));
-      return json(res,200,{ok:true,records:recs,isOfficer:!!(member&&member.isOfficer),isMember:!!member,myBundles:myBundlesOf(name,sid,phone),taskCount:(member&&member.taskCount)||0,redeemedCount:(member&&member.redeemedCount)||0,redeemThreshold:getThreshold(),tasks,redeemUses});
+      return json(res,200,{ok:true,records:recs,isOfficer:!!(member&&member.isOfficer),isMember:!!member,myBundles:myBundlesOf(name,sid,phone),officerBundles:(member&&member.isOfficer)?cleanBundles(db.bundles).filter(b=>bundleVisible(b)&&b.officerOnly):[],taskCount:(member&&member.taskCount)||0,redeemedCount:(member&&member.redeemedCount)||0,redeemThreshold:getThreshold(),tasks,redeemUses});
     }
 
     // ── Admin import legacy ──

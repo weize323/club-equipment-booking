@@ -208,6 +208,11 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 .bundle-chip b{font-size:13px;color:#1e1b4b}.bundle-chip small{font-size:11px;color:#6366f1}
 .bundle-msg{margin-top:8px;font-size:12px;line-height:1.7;border-radius:8px;padding:8px 10px;background:#f1f5f9;color:#334155}
 .bundle-msg.ok{background:#ecfdf5;color:#065f46}.bundle-msg.warn{background:#fffbeb;color:#92400e}
+.bd-warn{background:#fee2e2!important;color:#b91c1c!important}
+.bd-bad .bd-nm{color:#b91c1c}.bd-iss{font-style:normal;font-size:10px;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:0 6px;margin-left:6px}
+.bd-opt{border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:999px;padding:1px 10px;font-size:11px;cursor:pointer;font-family:inherit}.bd-opt.on{background:#e0e7ff;border-color:#a5b4fc;color:#4338ca}
+.bd-icons{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.bd-ic{border:1px solid #e2e8f0;background:#fff;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;padding:0}.bd-ic:hover{background:#f1f5f9}
+.bd-issuebox{margin-top:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.6}
 .bd-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:8px;overflow:hidden}.bd-card.open{border-color:#93c5fd;box-shadow:0 2px 10px rgba(37,99,235,.08)}.bd-card.is-hidden{opacity:.65}
 .bd-head{display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer;user-select:none}.bd-head:hover{background:#f8fafc}
 .bd-chev{color:#94a3b8;width:12px}.bd-hn{font-weight:700;font-size:14px}.bd-meta{color:#94a3b8;font-size:12px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -590,7 +595,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
         <div id="eq-list" style="max-height:min(520px,calc(100vh - 340px));min-height:200px;overflow-y:auto"></div>
       </div>
       <div class="card" id="selected-card" style="display:none">
-        <div class="card-title">已選器材</div>
+        <div class="card-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px">已選器材<button type="button" class="btn btn-sm" onclick="adminSaveAsBundle()" title="把目前選的器材存成全社共用的套組">🧰 存成公用套組</button></div>
         <div id="selected-list"></div>
         <div id="card-assign-wrap" style="display:none;margin-top:10px">
           <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:6px">📇 記憶卡卡號指定</div>
@@ -2280,7 +2285,7 @@ function exportRecords(mode){
 }
 
 // ═══ 借用套組（後台編輯＋新增借用一鍵加入）═══
-let adminBundles=[],bundlesEdit=null;
+let adminBundles=[],bundlesEdit=null,adminUsedBundles=new Set();
 async function loadAdminBundles(){
   try{const d=await api('/api/admin/bundles');adminBundles=d.bundles||[];}catch{adminBundles=[];}
   renderBundleChips();
@@ -2314,42 +2319,64 @@ function applyBundle(bid){
     if(eff==='task'&&cat==='personal')return(e.allow||[]).includes('personal')||(e.allow||[]).includes('task');
     return(e.allow||[]).includes(eff);
   };
-  const added=[],skipped=[];let had=0;
+  const added=[],skipped=[],skippedOpt=[];let had=0;
   b.items.forEach(it=>{
     const e=equipment.find(x=>x.id===it.id);if(!e)return;
-    if(!okAllow(e)){skipped.push(e.name+'（這個借用類別不能借）');return;}
+    if(!okAllow(e)){(it.optional?skippedOpt:skipped).push(e.name+'（這個借用類別不能借）');return;}
     const usable=(e.usableQty!=null?e.usableQty:e.qty);
     const avail=hasTime?getAvail(e.id,start,end):usable;
     const cur=selectedEq[e.id]||0,need=Math.max(0,it.qty-cur);   // 已經選了的不重複加：再按一次不會疊加
     if(need<=0){had++;return;}
     const room=Math.max(0,avail-cur),add=Math.min(need,room);
-    if(add<=0){skipped.push(e.name+(hasTime?'（這個時段已被借完）':'（沒有可用數量）'));return;}
+    if(add<=0){(it.optional?skippedOpt:skipped).push(e.name+(hasTime?'（這個時段已被借完）':'（沒有可用數量）'));return;}
     selectedEq[e.id]=cur+add;added.push(e.name+(add>1?'×'+add:''));
-    if(add<need)skipped.push(e.name+`（只加了 ${add} 件，少 ${need-add} 件）`);
+    if(add<need)(it.optional?skippedOpt:skipped).push(e.name+`（只加了 ${add} 件，少 ${need-add} 件）`);
   });
   const paired=[];
   (b.pairs||[]).forEach(pr=>{
+    const _ci=(b.items||[]).find(x=>x.id===pr.cam),_sk=(_ci&&_ci.optional)?skippedOpt:skipped;
     const cam=equipment.find(x=>x.id===pr.cam),lens=equipment.find(x=>x.id===pr.lens);
     if(!cam||!lens)return;
     const n=selectedEq[cam.id]||0,arr=lensPair[cam.id]=lensPair[cam.id]||[];
     const wantN=(b.pairs||[]).filter(q=>q.cam===pr.cam&&q.lens===pr.lens).length,haveN=arr.slice(0,n).filter(x=>x===lens.id).length;
     if(haveN>=wantN){had++;return;}
     let idx=-1;for(let i=0;i<n;i++){if(!arr[i]){idx=i;break;}}
-    if(idx<0){skipped.push(`${lens.name}（${cam.name} 沒有空的機身可搭配）`);return;}
-    if(!okAllow(lens)){skipped.push(lens.name+'（這個借用類別不能借）');return;}
-    if(lensFit(cam,lens)===0){skipped.push(`${lens.name}（卡口和 ${cam.name} 不合）`);return;}
+    if(idx<0){_sk.push(`${lens.name}（${cam.name} 沒有空的機身可搭配）`);return;}
+    if(!okAllow(lens)){_sk.push(lens.name+'（這個借用類別不能借）');return;}
+    if(lensFit(cam,lens)===0){_sk.push(`${lens.name}（卡口和 ${cam.name} 不合）`);return;}
     const usable=(lens.usableQty!=null?lens.usableQty:lens.qty);
     const avail=hasTime?getAvail(lens.id,start,end):usable;
     const pc=Object.values(lensPair).reduce((s,a)=>s+a.filter(x=>x===lens.id).length,0),sel=selectedEq[lens.id]||0;
-    if(pc+1>sel&&sel+1>avail){skipped.push(lens.name+(hasTime?'（這個時段已被借完）':'（沒有可用數量）'));return;}
+    if(pc+1>sel&&sel+1>avail){_sk.push(lens.name+(hasTime?'（這個時段已被借完）':'（沒有可用數量）'));return;}
     setLensPair(cam.id,idx,lens.id);paired.push(`${cam.name} ＋ ${lens.name}`);
   });
   renderEqList();renderSelected();
   let html=(added.length||paired.length)?`✅ 已加入「${escHtml(b.name)}」：${escHtml(added.join('、')||'（無額外器材）')}`:(had&&!skipped.length?`ℹ️ 「${escHtml(b.name)}」的內容已經都在已選器材裡了（不會重複加入）。`:'沒有加入任何器材。');
   if(paired.length)html+=`<br>🔭 搭配：${escHtml(paired.join('、'))}`;
-  if(skipped.length)html+=`<br>⚠ 沒加到：${escHtml(skipped.join('、'))}`;
+  if(skipped.length)html+=`<br>⚠ 這組不完整，沒加到：${escHtml(skipped.join('、'))}`;
+  if(skippedOpt.length)html+=`<br>ℹ️ 可選的器材沒加：${escHtml(skippedOpt.join('、'))}`;
+  if(b.note)html+=`<br>📝 注意：${escHtml(b.note)}`;
+  if(added.length||paired.length||had)adminUsedBundles.add(b.id);
   if((added.length||paired.length)&&!hasTime)html+='<br>⏱ 還沒填借用時間，填好後請再確認每項器材是否可借。';
   show(html,(added.length||paired.length)?(skipped.length?'warn':'ok'):(had&&!skipped.length?'ok':'warn'));
+}
+async function adminSaveAsBundle(){
+  const ids=Object.keys(selectedEq);
+  if(!ids.length){alert('先選好器材（和鏡頭搭配），再按「存成公用套組」。');return;}
+  const name=(prompt('幫這個公用套組取個名字（全社員都看得到）：','')||'').trim().slice(0,20);
+  if(!name)return;
+  const items=ids.map(id=>({id,qty:Math.max(0,(+selectedEq[id]||0)-(autoLens[id]||0))})).filter(it=>it.qty>0);
+  const pairs=[];Object.keys(lensPair).forEach(cam=>(lensPair[cam]||[]).forEach(l=>{if(l&&selectedEq[cam])pairs.push({cam,lens:l});}));
+  const cat=document.getElementById('b-cat').value;
+  try{
+    const cur=(await api('/api/admin/bundles')).bundles||[];
+    if(cur.length>=30){alert('公用套組最多 30 個，請先到「設定 → 借用套組」刪除不用的。');return;}
+    if(cur.some(x=>x.name===name)&&!confirm('已經有一個叫「'+name+'」的公用套組，仍要再新增一個同名的嗎？'))return;
+    cur.push({id:'b'+Date.now().toString(36),name,icon:'🧰',desc:'',note:'',hidden:false,officerOnly:false,semester:'',items,pairs,cats:cat?[cat]:[]});
+    const d=await api('/api/admin/bundles',{method:'PUT',body:JSON.stringify({value:cur})});
+    adminBundles=d.bundles;bundlesEdit=null;renderBundleChips();
+    const m=document.getElementById('bundle-msg');if(m){m.className='bundle-msg ok';m.innerHTML='✅ 已存成公用套組「'+escHtml(name)+'」（社員端也會出現，可到「設定 → 借用套組」調整圖示、說明、必要／可選）。';m.style.display='block';}
+  }catch(e){alert('儲存失敗：'+(e.message||''));}
 }
 async function loadBundlesSettings(){
   const box=document.getElementById('bundles-settings-box');if(box&&!bundlesEdit)box.innerHTML='<div class="text-muted">載入中…</div>';
@@ -2363,9 +2390,20 @@ function bdItemSet(i,j,k,v){const it=bundlesEdit[i]&&bundlesEdit[i].items[j];if(
 function bdMove(i,d){const j=i+d;if(j<0||j>=bundlesEdit.length)return;bdMark();[bundlesEdit[i],bundlesEdit[j]]=[bundlesEdit[j],bundlesEdit[i]];renderBundlesSettings();}
 function bdToggle(i){bdMark();bundlesEdit[i].hidden=!bundlesEdit[i].hidden;renderBundlesSettings();}
 function bdDel(i){if(!confirm('刪除套組「'+(bundlesEdit[i].name||'')+'」？（按「儲存」後才會生效；器材本身不會被刪）'))return;bdMark();bundlesEdit.splice(i,1);renderBundlesSettings();}
-function bdAdd(){bdMark();const nid='b'+Date.now().toString(36);bdOpen[nid]=true;bundlesEdit.push({id:nid,name:'新套組',icon:'🧰',desc:'',hidden:false,items:[]});renderBundlesSettings();}
+function bdAdd(){bdMark();const nid='b'+Date.now().toString(36);bdOpen[nid]=true;bundlesEdit.push({id:nid,name:'新套組',icon:'🧰',desc:'',note:'',hidden:false,officerOnly:false,semester:'',items:[]});renderBundlesSettings();}
 function bdAddItem(i,id){if(!id)return;bdMark();bdQ[i]='';const b=bundlesEdit[i];const ex=b.items.find(x=>x.id===id);if(ex)ex.qty=Math.min(99,ex.qty+1);else b.items.push({id,qty:1});renderBundlesSettings();}
 function bdDelItem(i,j){bdMark();const b=bundlesEdit[i],id=b.items[j].id;b.items.splice(j,1);b.pairs=(b.pairs||[]).filter(p=>p.cam!==id);renderBundlesSettings();}
+function bdOptToggle(i,j){const it=bundlesEdit[i].items[j];if(!it)return;bdMark();it.optional=!it.optional;renderBundlesSettings();}
+function bdIssue(eq,id){
+  if(!eq)return'已被刪除';
+  const s=eq.eqStatus;
+  if(s==='disabled')return'停用中';if(s==='lost')return'遺失';if(s==='repairing')return'維修中';
+  const u=(eq.usableQty!=null?eq.usableQty:eq.qty);if(!(u>0))return'可用數量 0';
+  return'';
+}
+function bdIssues(b){const out=[];(b.items||[]).forEach(it=>{const e=equipment.find(x=>x.id===it.id),s=bdIssue(e);if(s)out.push((e?e.name:'（已刪除的器材）')+'：'+s);});(b.pairs||[]).forEach(p=>{const l=equipment.find(x=>x.id===p.lens),s=bdIssue(l);if(s)out.push((l?l.name:'（已刪除的鏡頭）')+'：'+s);});return out;}
+function bdUseCount(id){return (records||[]).filter(r=>(r.bundles||[]).includes(id)&&r.status!=='rejected').length;}
+const BD_ICONS=['🧰','📷','🎥','🎬','📡','🎙️','🎤','🎧','💡','🔦','🎞️','🖥️','🎒','🔋'];
 function bdQty(i,j,d){const it=bundlesEdit[i].items[j];if(!it)return;bdMark();it.qty=Math.max(1,Math.min(99,it.qty+d));renderBundlesSettings();}
 function bdAddPairFor(i,camId){bdMark();const b=bundlesEdit[i];b.pairs=b.pairs||[];b.pairs.push({cam:camId,lens:''});renderBundlesSettings();}
 function bdOpenToggle(id){bdOpen[id]=!bdOpen[id];renderBundlesSettings();}
@@ -2414,15 +2452,18 @@ function renderBundlesSettings(){
     const open=!!bdOpen[b.id];
     const cats=(b.cats||[]).length?(b.cats.map(catName).join('、')):'所有類別';
     const total=b.items.reduce((s,x)=>s+x.qty,0);
-    const head=`<div class="bd-head" onclick="bdOpenToggle('${escHtml(b.id)}')"><span class="bd-chev">${open?'▾':'▸'}</span><span class="bd-hn" id="bd-nm-${i}">${escHtml(b.icon||'')} ${escHtml(b.name||'（未命名）')}</span><span class="bd-meta">${b.items.length} 項器材（共 ${total} 件）・${escHtml(cats)}</span>${b.hidden?'<span class="bd-badge">已隱藏</span>':''}</div>`;
+    const issues=bdIssues(b),uses=bdUseCount(b.id),semLab=b.semester?((semesters.find(x=>x.id===b.semester)||{}).name||'指定學期'):'';
+    const head=`<div class="bd-head" onclick="bdOpenToggle('${escHtml(b.id)}')"><span class="bd-chev">${open?'▾':'▸'}</span><span class="bd-hn" id="bd-nm-${i}">${escHtml(b.icon||'')} ${escHtml(b.name||'（未命名）')}</span><span class="bd-meta">${b.items.length} 項器材（共 ${total} 件）・${escHtml(cats)}${uses?`・用過 ${uses} 次`:''}</span>${issues.length?`<span class="bd-badge bd-warn" title="${escHtml(issues.join('\n'))}">⚠ ${issues.length} 項有問題</span>`:''}${b.officerOnly?'<span class="bd-badge">僅幹部</span>':''}${semLab?`<span class="bd-badge">${escHtml(semLab)}</span>`:''}${b.hidden?'<span class="bd-badge">已隱藏</span>':''}</div>`;
     if(!open)return `<div class="bd-card${b.hidden?' is-hidden':''}">${head}</div>`;
     const rows=b.items.map((it,j)=>{
       const eq=equipment.find(e=>e.id===it.id);
       const isCam=eq&&eqRole(eq)==='camera';
       const pairs=isCam?(b.pairs||[]).map((p,k)=>({p,k})).filter(x=>x.p.cam===it.id):[];
-      return `<div class="bd-row"><span class="bd-tag">${eq?escHtml(bdRoleName(eq)):'？'}</span><span class="bd-nm">${eq?escHtml(eq.name):'（這件器材已被刪除）'}</span>
+      const iss=bdIssue(eq);
+      return `<div class="bd-row${iss?' bd-bad':''}"><span class="bd-tag">${eq?escHtml(bdRoleName(eq)):'？'}</span><span class="bd-nm">${eq?escHtml(eq.name):'（這件器材已被刪除）'}${iss?`<em class="bd-iss">${iss}</em>`:''}</span>
+        <button type="button" class="bd-opt${it.optional?' on':''}" onclick="bdOptToggle(${i},${j})" title="可選＝缺貨時直接略過；必要＝缺貨時會提醒「這組不完整」">${it.optional?'可選':'必要'}</button>
         <span class="sel-ctl"><button type="button" onclick="bdQty(${i},${j},-1)">−</button><b>${it.qty}</b><button type="button" onclick="bdQty(${i},${j},1)">+</button><button type="button" class="sel-x" onclick="bdDelItem(${i},${j})" title="移出套組">✕</button></span></div>
-        ${pairs.map(x=>`<div class="bd-sub"><span>🔭 搭配</span><select onchange="bdPairSet(${i},${x.k},'lens',this.value)">${bdLensOptions(it.id,x.p.lens)}</select><button type="button" class="btn btn-sm btn-danger" onclick="bdDelPair(${i},${x.k})">✕</button></div>`).join('')}
+        ${pairs.map(x=>`<div class="bd-sub"><span>🔭 搭配</span><select onchange="bdPairSet(${i},${x.k},'lens',this.value)">${bdLensOptions(it.id,x.p.lens)}</select>${bdIssue(equipment.find(e=>e.id===x.p.lens))&&x.p.lens?`<em class="bd-iss">${bdIssue(equipment.find(e=>e.id===x.p.lens))}</em>`:''}<button type="button" class="btn btn-sm btn-danger" onclick="bdDelPair(${i},${x.k})">✕</button></div>`).join('')}
         ${isCam?`<div class="bd-sub"><button type="button" class="bd-link" onclick="bdAddPairFor(${i},'${escHtml(it.id)}')">＋ 搭配鏡頭</button></div>`:''}`;
     }).join('');
     return `<div class="bd-card open${b.hidden?' is-hidden':''}">${head}
@@ -2436,13 +2477,18 @@ function renderBundlesSettings(){
         <button type="button" class="btn btn-sm" onclick="bdDup(${i})">⧉ 複製</button>
         <button type="button" class="btn btn-sm btn-danger" style="margin-left:auto" onclick="bdDel(${i})">刪除</button>
       </div>
-      <input type="text" maxlength="80" placeholder="一句話說明（可留空）" value="${escHtml(b.desc||'')}" oninput="bdSet(${i},'desc',this.value)" style="margin-bottom:10px">
+      <div class="bd-icons"><span class="text-muted" style="font-size:11px">快選圖示：</span>${BD_ICONS.map(ic=>`<button type="button" class="bd-ic" onclick="bdSet(${i},'icon','${ic}');renderBundlesSettings()">${ic}</button>`).join('')}</div>
+      <input type="text" maxlength="80" placeholder="一句話說明（可留空，顯示在套組按鈕上）" value="${escHtml(b.desc||'')}" oninput="bdSet(${i},'desc',this.value)" style="margin-bottom:8px">
+      <textarea rows="2" maxlength="200" placeholder="注意事項（可留空）：社員按下套組時會看到，例如「記得另借腳架」" oninput="bdSet(${i},'note',this.value)" style="margin-bottom:10px">${escHtml(b.note||'')}</textarea>
+      <div class="bd-lab">誰看得到</div>
+      <div class="bd-chips" style="margin-bottom:6px"><label class="bd-chip${b.officerOnly?' on':''}"><input type="checkbox" ${b.officerOnly?'checked':''} onchange="bdSet(${i},'officerOnly',this.checked);renderBundlesSettings()">僅幹部可見</label>
+        <select style="width:auto;min-width:0" onchange="bdSet(${i},'semester',this.value);renderBundlesSettings()"><option value="">所有學期都顯示</option>${(semesters||[]).map(sm=>`<option value="${escHtml(sm.id)}" ${b.semester===sm.id?'selected':''}>只在「${escHtml(sm.name)}」顯示${sm.id===currentSemester?'（本學期）':''}</option>`).join('')}</select></div>
       <div class="bd-lab">顯示在哪些借用類別 <span class="text-muted" style="font-size:11px">（都不選＝每個類別都顯示）</span></div>
       <div class="bd-chips">${(categories||[]).map(ct=>`<label class="bd-chip${(b.cats||[]).includes(ct.id)?' on':''}"><input type="checkbox" ${(b.cats||[]).includes(ct.id)?'checked':''} onchange="this.parentNode.classList.toggle('on',this.checked);bdCatToggle(${i},'${escHtml(ct.id)}',this.checked)">${escHtml(ct.name)}${ct.adminOnly?'（僅管理員）':''}</label>`).join('')}</div>
       <div class="bd-lab" style="margin-top:12px">套組內容 <span class="text-muted" style="font-size:11px">（鏡頭請掛在相機底下的「搭配鏡頭」，會自動一起加入）</span></div>
       ${rows||'<div class="opt-empty" style="padding:10px">還沒有器材，用下面的搜尋框加入。</div>'}
       <div class="bd-add"><input type="text" placeholder="🔍 搜尋器材名稱或分類，點一下加入…" value="${escHtml(bdQ[i]||'')}" oninput="bdSearch(${i},this.value)"><div class="bd-resbox" id="bd-res-${i}">${bdResHtml(i)}</div></div>
-      ${b.hidden?'<div class="text-muted" style="font-size:11px;margin-top:6px">這個套組目前隱藏，社員看不到。</div>':''}
+      ${bdIssues(b).length?`<div class="bd-issuebox">⚠ 這個套組有器材需要處理：<br>${bdIssues(b).map(escHtml).join('<br>')}</div>`:''}${b.hidden?'<div class="text-muted" style="font-size:11px;margin-top:6px">這個套組目前隱藏，社員看不到。</div>':''}
     </div></div>`;
   }).join('')||'<div class="opt-empty">還沒有套組，按下面「＋ 新增套組」開始。</div>'}
   <button type="button" class="btn btn-sm" style="margin:6px 0 10px" onclick="bdAdd()">＋ 新增套組</button>
@@ -2912,7 +2958,7 @@ function onTimeChange(){
   renderEqList();
 }
 function onCatChange(){
-  selectedEq={};assignedCards={};lensPair={};autoLens={};
+  selectedEq={};assignedCards={};lensPair={};autoLens={};adminUsedBundles=new Set();
   renderBundleChips(true);
   const cat=document.getElementById('b-cat').value;
   // 用途/任務名稱欄位對所有類別都開放填寫；只有「社內任務」強制必填（label 加星號、送出時檢查）
@@ -3231,9 +3277,10 @@ async function submitBorrow(){
   const btn=document.querySelector('#page-borrow .btn-primary');
   if(btn)btn.disabled=true;
   try{
-    const d=await api('/api/member/submit',{method:'POST',body:JSON.stringify({name,dept,sid,phone,email,cat,taskName,start,end,note,equipment:eqItems,collabs,lensPairs:Object.entries(lensPair).flatMap(([cid,arr])=>arr.filter(Boolean).map(l=>({cameraId:cid,lensId:l})))})});
+    const d=await api('/api/member/submit',{method:'POST',body:JSON.stringify({name,dept,sid,phone,email,cat,taskName,start,end,note,equipment:eqItems,collabs,lensPairs:Object.entries(lensPair).flatMap(([cid,arr])=>arr.filter(Boolean).map(l=>({cameraId:cid,lensId:l}))),bundles:[...adminUsedBundles]})});
     // Reload full state so admin sees immediately
     await loadAdminState();
+    adminUsedBundles=new Set();
     selectedEq={};assignedCards={};lensPair={};autoLens={};
     ['b-name','b-dept','b-sid','b-phone','b-email','b-note','b-task-name'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
     document.getElementById('b-cat').value='';
