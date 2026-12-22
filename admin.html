@@ -210,6 +210,11 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 .bundle-msg.ok{background:#ecfdf5;color:#065f46}.bundle-msg.warn{background:#fffbeb;color:#92400e}
 .bd-amber{background:#fef3c7!important;color:#92400e!important}.bd-cf{font-style:normal;font-size:10px;background:#fef3c7;color:#92400e;border-radius:6px;padding:0 6px;margin-left:6px}
 .bd-cfbox{margin-top:10px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.6}
+.qual{margin-top:5px;border-radius:8px;font-size:11px;border:1px solid #e2e8f0;background:#f8fafc;overflow:hidden}
+.qual-h{padding:4px 8px;cursor:pointer;display:flex;justify-content:space-between;gap:6px;align-items:center;line-height:1.5}.qual-t{color:#64748b;white-space:nowrap;font-size:10px}
+.qual.q-ok,.qual.q-officer{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.qual.q-no{background:#fef2f2;border-color:#fecaca;color:#b91c1c}.qual.q-nomember{background:#fffbeb;border-color:#fde68a;color:#92400e}.qual.q-counted{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
+.qual-l{padding:2px 8px 6px;background:#fff;color:#374151;border-top:1px solid #e2e8f0}.ql-title{font-weight:600;font-size:11px;margin:4px 0 2px}
+.ql-row{display:flex;gap:8px;align-items:center;padding:2px 0;border-bottom:1px dashed #f1f5f9}.ql-n{flex:1;min-width:0}.ql-r{color:#64748b;font-size:10px}.ql-s{background:#fef3c7;color:#92400e;border-radius:6px;padding:0 5px;font-size:10px}.ql-none{color:#94a3b8;font-size:11px;padding:3px 0}
 .bd-warn{background:#fee2e2!important;color:#b91c1c!important}
 .bd-bad .bd-nm{color:#b91c1c}.bd-iss{font-style:normal;font-size:10px;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:0 6px;margin-left:6px}
 .bd-opt{border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:999px;padding:1px 10px;font-size:11px;cursor:pointer;font-family:inherit}.bd-opt.on{background:#e0e7ff;border-color:#a5b4fc;color:#4338ca}
@@ -642,6 +647,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
           <option value="created-asc">申請時間：舊→新</option>
         </select>
         <label class="rt-check"><input type="checkbox" id="rec-show-created" onchange="setRecShowCreated(this.checked)"> 顯示申請時間</label>
+        <label class="rt-check" title="練習借用的申請旁，顯示申請人的社內任務場次與是否符合兌換"><input type="checkbox" id="rec-show-qual" onchange="setRecShowQual(this.checked)"> 顯示任務資格</label>
       </div>
       <div class="rt-group rt-actions">
         <button type="button" class="btn btn-sm" onclick="openExportMenu(this)">⬇ 匯出 Excel</button>
@@ -3413,6 +3419,7 @@ function calRecordCoversDate(r,dateKey){
 function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function fmtCreated(s){if(!s)return'';const d=new Date(s);if(isNaN(d))return'';return`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
 async function setRecSort(v){uiPrefs.recSort=v;renderRecords();try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存排序設定失敗：'+e.message);}}
+async function setRecShowQual(on){uiPrefs.recShowQual=!!on;renderRecords();try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存設定失敗：'+e.message);}}
 async function setRecShowCreated(on){uiPrefs.recShowCreated=!!on;renderRecords();try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存設定失敗：'+e.message);}}
 function sortRecordsView(list){
   const mode=uiPrefs.recSort||'manual';
@@ -3427,6 +3434,7 @@ function renderRecords(){
   renderCalendar();
   const rs=document.getElementById('rec-sort');if(rs)rs.value=uiPrefs.recSort||'manual';
   const rc=document.getElementById('rec-show-created');if(rc)rc.checked=uiPrefs.recShowCreated!==false;
+  const rq=document.getElementById('rec-show-qual');if(rq)rq.checked=uiPrefs.recShowQual!==false;
   const sf=document.getElementById('filter-status').value;
   const cf=document.getElementById('filter-cat').value;
   const q=(document.getElementById('filter-search').value||'').toLowerCase();
@@ -3440,6 +3448,7 @@ function renderRecords(){
   filtered=sortRecordsView(filtered);
   const manualSort=(uiPrefs.recSort||'manual')==='manual';
   const showCreated=uiPrefs.recShowCreated!==false;
+  const showQual=uiPrefs.recShowQual!==false;
 
   const counts={rejected:0,pending:0,future:0,active:0,partial:0,overdue:0,done:0};
   computed.forEach(r=>{if(counts[r.cs]!=null)counts[r.cs]++;});
@@ -3497,6 +3506,7 @@ function renderRecords(){
       <td><strong>${r.name}</strong><br><span style="font-size:11px;color:#9ca3af">${r.phone||''}</span>${showCreated&&r.createdAt?`<div style="font-size:11px;color:#6b7280;margin-top:3px;white-space:nowrap">🕒 申請 ${fmtCreated(r.createdAt)}</div>`:''}</td>
       <td style="font-size:11px">${r.dept||''}<br>${r.sid||''}</td>
       <td style="max-width:200px">${catBadgeHtml(r.cat)}${r.taskName?`<br><span style="font-size:11px;color:#374151">${r.taskName}</span>`:''}
+        ${(showQual&&r.cat==='personal'&&(r.cs==='pending'||r.cs==='rejected'))?qualRowHtml(r):''}
         ${(r.collabs||[]).filter(c=>c&&(c.name||c.sid)).length?`<div style="font-size:11px;color:#1d4ed8;margin-top:4px">👥 共同：${(r.collabs||[]).filter(c=>c&&(c.name||c.sid)).map(c=>escHtml(c.name||'')+(c.sid?`（${escHtml(c.sid)}）`:'')).join('、')}</div>`:''}
         ${(r.note||'').trim()?`<div style="font-size:11px;color:#6b7280;margin-top:4px;white-space:pre-wrap;background:#f9fafb;border-radius:5px;padding:3px 6px">📝 ${escHtml(r.note)}</div>`:''}
       </td>
@@ -3662,6 +3672,46 @@ async function addRecEq(eqId){
 
 // ═══ APPROVE ═══
 let approveTargetId=null;
+// ── 練習借用審核：申請人的社內任務場次與是否符合兌換 ──
+function recMemberOf(r){
+  if(!r)return null;
+  return members.find(m=>m.sid&&r.sid&&m.sid===r.sid&&m.name===r.name)||members.find(m=>m.sid&&r.sid&&m.sid===r.sid)||members.find(m=>m.name===r.name&&m.phone&&r.phone&&m.phone===r.phone)||null;
+}
+function memberTaskList(m){
+  const out=[];
+  (records||[]).forEach(x=>{
+    if(x.cat!=='task'||x.isQuickMark||x.status==='rejected'||!(x.taskName||'').trim())return;
+    const own=x.sid===m.sid&&x.name===m.name;
+    const collab=!own&&(x.collabs||[]).some(cc=>cc&&((cc.sid&&cc.sid===m.sid)||(!cc.sid&&cc.name===m.name)));
+    if(own||collab)out.push({id:x.id,name:x.taskName,start:x.start,role:own?'借用人':'共同拍攝',status:x.status});
+  });
+  return out.sort((a,b)=>String(b.start).localeCompare(String(a.start)));
+}
+function practiceInfo(r){
+  const m=recMemberOf(r);
+  if(!m)return{kind:'nomember',label:'⚠ 找不到社員資料（非社員，或姓名／學號對不上）'};
+  const T=redeemThreshold||3,tc=m.taskCount||0,red=m.redeemedCount||0,avail=Math.max(0,Math.floor(tc/T)-red);
+  const counts=!m.isOfficer||uiPrefs.redeemCountOfficers!==false;
+  const stat=`任務 ${tc} 場・已兌換 ${red} 次・可兌換 ${avail} 次`;
+  if(!counts)return{kind:'officer',m,tc,red,avail,T,label:`✅ 幹部：練習借用不佔兌換次數（${stat}）`};
+  if(r.redeemCounted)return{kind:'counted',m,tc,red,avail,T,label:`ℹ️ 這筆已計入兌換（${stat}）`};
+  if(avail>0)return{kind:'ok',m,tc,red,avail,T,label:`✅ 符合：${stat}`};
+  const need=Math.max(1,(red+1)*T-tc);
+  return{kind:'no',m,tc,red,avail,T,label:`❌ 尚未符合：${stat}，還差 ${need} 場社內任務`};
+}
+function qualTaskRows(m,max){
+  const list=memberTaskList(m),stName={pending:'審核中',approved:'已通過',returned:'已歸還',partial:'部分歸還'};
+  const show=list.slice(0,max||50);
+  return (show.map(t=>`<div class="ql-row"><span>${escHtml(String(t.start||'').slice(0,10))}</span><span class="ql-n">${escHtml(t.name)}</span><span class="ql-r">${t.role}</span>${t.status==='pending'?'<span class="ql-s">審核中</span>':''}</div>`).join('')||'<div class="ql-none">紀錄中找不到這個人的社內任務場次</div>')+(list.length>show.length?`<div class="ql-none">…還有 ${list.length-show.length} 場</div>`:'')
+    +(list.length!==(m.taskCount||0)?`<div class="ql-none">※ 社員資料記錄累積 ${m.taskCount||0} 場，借用紀錄裡找到 ${list.length} 筆（可能有手動調整或舊資料）。</div>`:'');
+}
+function qualRowHtml(r){
+  const q=practiceInfo(r);
+  const open=!!qualOpen[r.id];
+  return `<div class="qual q-${q.kind}"><div class="qual-h" ${q.m?`onclick="toggleQual('${r.id}')"`:''}>${escHtml(q.label)}${q.m?`<span class="qual-t">${open?'▾ 收合':'▸ 看場次'}</span>`:''}</div>${open&&q.m?`<div class="qual-l">${qualTaskRows(q.m,12)}</div>`:''}</div>`;
+}
+let qualOpen={};
+function toggleQual(id){qualOpen[id]=!qualOpen[id];renderRecords();}
 function openApprove(id){
   approveTargetId=id;
   const r=records.find(x=>x.id===id);
@@ -3679,7 +3729,8 @@ function openApprove(id){
       <div>器材：${(r.equipment||[]).map(e=>e.name+'×'+e.qty+((e.assignedCards||[]).filter(Boolean).length?' ['+e.assignedCards.filter(Boolean).join(',')+']':'')).join('、')}</div>
       <div>借出：${fmtDate(r.start)}　歸還：${fmtDate(r.end)}</div>
     </div>
-    ${conflicts.length?`<div style="background:#fef9c3;border:1px solid #fde047;border-radius:6px;padding:8px;font-size:12px;color:#854d0e;margin-bottom:8px">⚠️ 衝突：${conflicts.join('、')}</div>`:''}`;
+    ${conflicts.length?`<div style="background:#fef9c3;border:1px solid #fde047;border-radius:6px;padding:8px;font-size:12px;color:#854d0e;margin-bottom:8px">⚠️ 衝突：${conflicts.join('、')}</div>`:''}
+    ${r.cat==='personal'?(()=>{const q=practiceInfo(r);return `<div class="qual q-${q.kind}" style="margin-bottom:8px"><div class="qual-h" style="cursor:default">${escHtml(q.label)}</div>${q.m?`<div class="qual-l"><div class="ql-title">社內任務場次</div>${qualTaskRows(q.m,10)}</div>`:''}</div>`;})():''}`;
   openModal('modal-approve');
 }
 async function approveBorrow(){
