@@ -556,6 +556,7 @@ function showResults(){
         <div class="info-row"><span class="info-label">借出</span><span>${fmtDate(r.start)}</span></div>
         <div class="info-row"><span class="info-label">歸還</span><span>${fmtDate(r.end)}</span></div>
         ${r.note?`<div class="info-row"><span class="info-label">備註</span><span>${r.note}</span></div>`:''}
+        ${(cs==='rejected'&&!r.cancelledByUser&&r.rejectReason)?`<div class="info-row"><span class="info-label">未通過原因</span><span style="color:#b91c1c">${helpEsc(r.rejectReason)}</span></div>`:''}
         ${cs==='pending'?`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><span style="font-size:11px;color:#f57f17">⏳ 審核中，通過後 Email 通知</span><button type="button" class="btn-cancel-rec" onclick="cancelMyRecord('${r.id}')">取消申請</button></div>`:''}${cs==='rejected'?(r.cancelledByUser?'<div style="font-size:11px;color:#64748b;margin-top:6px">你已取消這筆申請，器材時段已釋出</div>':'<div style="font-size:11px;color:#b91c1c;margin-top:6px">✖ 此申請未通過，如有疑問請洽管理員</div>'):''}
       </div>`;
     }).join('');

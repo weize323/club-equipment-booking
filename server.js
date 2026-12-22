@@ -1930,7 +1930,7 @@ const server=http.createServer(async(req,res)=>{
       const recId=p.split('/')[4];
       const rec=db.records.find(r=>r.id===recId);
       if(!rec)return json(res,404,{error:'紀錄不存在'});
-      rec.status='approved';
+      rec.status='approved';delete rec.rejectReason;
       if(rec.cat==='task'){
         const mem=findMemberForRecord(rec);
         if(mem) mem.taskCount=(mem.taskCount||0)+1;
@@ -1948,8 +1948,11 @@ const server=http.createServer(async(req,res)=>{
       if(idx===-1)return json(res,404,{error:'紀錄不存在'});
       // 駁回＝標記為「未通過」並保留紀錄（不再佔用器材、不計兌換）；要移除請用刪除。
       const rec=db.records[idx];
+      const rb=await bodyJSON(req).catch(()=>({}));
+      const reason=String((rb&&rb.reason)||'').trim().slice(0,200);
       refundRedeem(rec);
       rec.status='rejected';rec.rejectedAt=new Date().toISOString();
+      if(reason)rec.rejectReason=reason;else delete rec.rejectReason;
       writeDB(db);
       return json(res,200,{ok:true,record:rec,members:db.members});
     }

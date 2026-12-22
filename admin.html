@@ -215,6 +215,10 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 .qual.q-ok,.qual.q-officer{background:#f0fdf4;border-color:#bbf7d0;color:#166534}.qual.q-no{background:#fef2f2;border-color:#fecaca;color:#b91c1c}.qual.q-nomember{background:#fffbeb;border-color:#fde68a;color:#92400e}.qual.q-counted{background:#eff6ff;border-color:#bfdbfe;color:#1e40af}
 .qual-l{padding:2px 8px 6px;background:#fff;color:#374151;border-top:1px solid #e2e8f0}.ql-title{font-weight:600;font-size:11px;margin:4px 0 2px}
 .ql-row{display:flex;gap:8px;align-items:center;padding:2px 0;border-bottom:1px dashed #f1f5f9}.ql-n{flex:1;min-width:0}.ql-r{color:#64748b;font-size:10px}.ql-s{background:#fef3c7;color:#92400e;border-radius:6px;padding:0 5px;font-size:10px}.ql-none{color:#94a3b8;font-size:11px;padding:3px 0}
+.rj-box{margin:2px 0 4px}.rj-lab{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px}
+.rj-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.rj-chip{border:1px solid #fecaca;background:#fff;color:#b91c1c;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;font-family:inherit}.rj-chip:hover{background:#fef2f2}
+.rj-edit{border:none;background:none;color:#64748b;font-size:12px;cursor:pointer;font-family:inherit}.rj-edit:hover{text-decoration:underline}
+.rj-show{margin-top:4px;font-size:11px;color:#b91c1c;background:#fef2f2;border-radius:6px;padding:2px 6px;max-width:150px;white-space:pre-wrap}
 .bd-warn{background:#fee2e2!important;color:#b91c1c!important}
 .bd-bad .bd-nm{color:#b91c1c}.bd-iss{font-style:normal;font-size:10px;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:0 6px;margin-left:6px}
 .bd-opt{border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:999px;padding:1px 10px;font-size:11px;cursor:pointer;font-family:inherit}.bd-opt.on{background:#e0e7ff;border-color:#a5b4fc;color:#4338ca}
@@ -1227,6 +1231,12 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
   <div class="modal">
     <h3>審核借用申請</h3>
     <div id="approve-detail"></div>
+    <div class="rj-box">
+      <label class="rj-lab">駁回原因 <span class="text-muted" style="font-weight:400">（選填；按「駁回」時存下，申請人查詢時看得到）</span></label>
+      <textarea id="reject-reason" rows="2" maxlength="200" placeholder="例如：器材當天已被借走"></textarea>
+      <div class="rj-chips" id="reject-chips"></div>
+      <div id="reject-edit" style="display:none"><textarea id="reject-edit-ta" rows="4" placeholder="每行一個常用原因"></textarea><div style="margin-top:4px"><button type="button" class="btn btn-sm" onclick="saveRejectReasons()">儲存常用原因</button> <button type="button" class="btn btn-sm" onclick="document.getElementById('reject-edit').style.display='none'">取消</button></div></div>
+    </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('modal-approve')">取消</button>
       <button class="btn btn-danger btn-sm" onclick="rejectBorrow()">駁回</button>
@@ -3515,7 +3525,7 @@ function renderRecords(){
       </td>
       <td style="font-size:11px;white-space:nowrap">${fmtDate(r.start)}</td>
       <td style="font-size:11px;white-space:nowrap">${fmtDate(r.end)}</td>
-      <td>${r.cs==='rejected'&&r.cancelledByUser?'<span class="badge" style="background:#f1f5f9;color:#475569">申請人取消</span>':statusBadge(r.cs)}</td>
+      <td>${r.cs==='rejected'&&r.cancelledByUser?'<span class="badge" style="background:#f1f5f9;color:#475569">申請人取消</span>':statusBadge(r.cs)}${(r.cs==='rejected'&&r.rejectReason)?`<div class="rj-show">原因：${escHtml(r.rejectReason)}</div>`:''}</td>
       <td>
         <div style="display:flex;flex-direction:column;gap:4px">
           ${actionBtns}
@@ -3731,6 +3741,8 @@ function openApprove(id){
     </div>
     ${conflicts.length?`<div style="background:#fef9c3;border:1px solid #fde047;border-radius:6px;padding:8px;font-size:12px;color:#854d0e;margin-bottom:8px">⚠️ 衝突：${conflicts.join('、')}</div>`:''}
     ${r.cat==='personal'?(()=>{const q=practiceInfo(r);return `<div class="qual q-${q.kind}" style="margin-bottom:8px"><div class="qual-h" style="cursor:default">${escHtml(q.label)}</div>${q.m?`<div class="qual-l"><div class="ql-title">社內任務場次</div>${qualTaskRows(q.m,10)}</div>`:''}</div>`;})():''}`;
+  document.getElementById('reject-reason').value=r.rejectReason||'';
+  document.getElementById('reject-edit').style.display='none';renderRejectChips();
   openModal('modal-approve');
 }
 async function approveBorrow(){
@@ -3752,10 +3764,23 @@ async function approveBorrow(){
     else alert('審核通過！（Email 尚未設定）');
   }catch(e){alert('審核失敗：'+e.message);}
 }
+const DEFAULT_REJECT_REASONS=['器材這個時段已被借走','申請時間或內容有誤，請重新申請','社內任務場次尚未達標','這項器材目前無法外借'];
+function rejectReasons(){const a=uiPrefs.rejectReasons;return Array.isArray(a)&&a.length?a:DEFAULT_REJECT_REASONS;}
+function renderRejectChips(){
+  const el=document.getElementById('reject-chips');if(!el)return;
+  el.innerHTML=rejectReasons().map((t,i)=>`<button type="button" class="rj-chip" onclick="pickRejectReason(${i})">${escHtml(t)}</button>`).join('')+`<button type="button" class="rj-edit" onclick="openRejectEdit()">✎ 編輯常用原因</button>`;
+}
+function pickRejectReason(i){const t=rejectReasons()[i];if(t!=null)document.getElementById('reject-reason').value=t;}
+function openRejectEdit(){document.getElementById('reject-edit-ta').value=rejectReasons().join('\n');document.getElementById('reject-edit').style.display='block';}
+async function saveRejectReasons(){
+  const list=document.getElementById('reject-edit-ta').value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>x.slice(0,60)).slice(0,12);
+  uiPrefs.rejectReasons=list;document.getElementById('reject-edit').style.display='none';renderRejectChips();
+  try{await apiPut('uiPrefs',uiPrefs);}catch(e){alert('儲存失敗：'+e.message);}
+}
 async function rejectBorrow(){
   if(!confirm('確定駁回？駁回後這筆會標示為「未通過」並保留在借用紀錄中（可再「重新審核」或手動刪除）。'))return;
   try{
-    const d=await api(`/api/admin/records/${approveTargetId}/reject`,{method:'POST'});
+    const d=await api(`/api/admin/records/${approveTargetId}/reject`,{method:'POST',body:JSON.stringify({reason:document.getElementById('reject-reason').value.trim()})});
     const i=records.findIndex(x=>x.id===approveTargetId);
     if(i>=0&&d.record)records[i]=d.record;
     if(d.members)members=d.members;
