@@ -3278,10 +3278,10 @@ function onNameInput(val){
   const m=members.find(x=>x.name===val.trim());
   if(!m){hint.style.display='none';return;}
   if(uiPrefs.autoFillMember!==false)autoFillFromMember(m);
-  const r=Math.max(0,Math.floor((m.taskCount||0)/redeemThreshold)-(m.redeemedCount||0));
+  const bal=Math.floor((m.taskCount||0)/redeemThreshold)-(m.redeemedCount||0),r=Math.max(0,bal),oweTxt=bal<0?` · <strong style="color:#b91c1c">目前欠 ${-bal} 次</strong>`:'';
   const roleLabel=m.isOfficer?'幹部':'社員';
   hint.style.display='block';
-  document.getElementById('member-info-box').innerHTML=`<div class="hint-box">${roleLabel} · 任務 <strong>${m.taskCount||0}</strong> 場 · 已兌換 <strong>${m.redeemedCount||0}</strong> 次 · 可兌換 <strong>${r}</strong> 次 <span class="token-bar">${Array.from({length:Math.min(redeemThreshold,10)},(_,i)=>`<span class="token${((m.taskCount||0)%redeemThreshold)>i?' filled':''}"></span>`).join('')}</span></div>`;
+  document.getElementById('member-info-box').innerHTML=`<div class="hint-box">${roleLabel} · 任務 <strong>${m.taskCount||0}</strong> 場 · 已兌換 <strong>${m.redeemedCount||0}</strong> 次 · 可兌換 <strong>${r}</strong> 次${oweTxt} <span class="token-bar">${Array.from({length:Math.min(redeemThreshold,10)},(_,i)=>`<span class="token${((m.taskCount||0)%redeemThreshold)>i?' filled':''}"></span>`).join('')}</span></div>`;
 }
 
 // ═══ SUBMIT BORROW ═══
@@ -3702,12 +3702,14 @@ function practiceInfo(r){
   if(!m)return{kind:'nomember',label:'⚠ 找不到社員資料（非社員，或姓名／學號對不上）'};
   const T=redeemThreshold||3,tc=m.taskCount||0,red=m.redeemedCount||0,avail=Math.max(0,Math.floor(tc/T)-red);
   const counts=!m.isOfficer||uiPrefs.redeemCountOfficers!==false;
-  const stat=`任務 ${tc} 場・已兌換 ${red} 次・可兌換 ${avail} 次`;
+  const bal=Math.floor(tc/T)-red;
+  const stat=`任務 ${tc} 場・已兌換 ${red} 次・`+(bal<0?`目前欠 ${-bal} 次`:`可兌換 ${avail} 次`);
   if(!counts)return{kind:'officer',m,tc,red,avail,T,label:`✅ 幹部：練習借用不佔兌換次數（${stat}）`};
   if(r.redeemCounted)return{kind:'counted',m,tc,red,avail,T,label:`ℹ️ 這筆已計入兌換（${stat}）`};
   if(avail>0)return{kind:'ok',m,tc,red,avail,T,label:`✅ 符合：${stat}`};
   const need=Math.max(1,(red+1)*T-tc);
-  return{kind:'no',m,tc,red,avail,T,label:`❌ 尚未符合：${stat}，還差 ${need} 場社內任務`};
+  const after=(red+1)-Math.floor(tc/T);
+  return{kind:'no',m,tc,red,avail,T,label:`❌ 尚未符合：${stat}，還差 ${need} 場。若仍核准＝先欠著（欠 ${after} 次，之後任務會自動補平）`};
 }
 function qualTaskRows(m,max){
   const list=memberTaskList(m),stName={pending:'審核中',approved:'已通過',returned:'已歸還',partial:'部分歸還'};
@@ -3987,7 +3989,7 @@ function renderMembers(){
   if(!viewMembers.length){tbody.innerHTML='';return;}
   tbody.innerHTML=viewMembers.map(m=>{
     const T=redeemThreshold,tc=m.taskCount||0,earned=Math.floor(tc/T),prog=tc%T;
-    const redeemed=m.redeemedCount||0,avail=Math.max(0,earned-redeemed);
+    const redeemed=m.redeemedCount||0,avail=Math.max(0,earned-redeemed),owe=Math.max(0,redeemed-earned);
     const officerBadge=m.isOfficer
       ?`<span class="badge-officer">幹部</span>`
       :`<span class="badge-normal">一般</span>`;
@@ -4001,7 +4003,7 @@ function renderMembers(){
       role:`<td>${officerBadge}</td>`,
       tasks:`<td>${tc} 場</td>`,
       redeemed:`<td>${redeemed} 次</td>`,
-      avail:`<td>${avail>0?`<span style="color:#1d4ed8;font-weight:600">${avail} 次</span>`:'—'}</td>`,
+      avail:`<td>${avail>0?`<span style="color:#1d4ed8;font-weight:600">${avail} 次</span>`:(owe>0?`<span style="color:#b91c1c;font-weight:600" title="已兌換超過目前累積的場次（先欠著），之後的社內任務會自動補平">欠 ${owe} 次</span>`:'—')}</td>`,
       progress:`<td>${T<=10?`<span class="token-bar">${Array.from({length:T},(_,i)=>`<span class="token${prog>i?' filled':''}"></span>`).join('')}</span> `:''}<span style="cursor:pointer" onclick="editRedeemThreshold()" title="點一下修改規定次數">${prog}/${T}</span></td>`
     };
     return`<tr draggable="${manualSort}" data-id="${m.id}"
