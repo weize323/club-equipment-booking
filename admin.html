@@ -219,6 +219,11 @@ body.compact td,body.compact th{padding:4px 8px}body.compact .card{padding:12px 
 .rj-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.rj-chip{border:1px solid #fecaca;background:#fff;color:#b91c1c;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;font-family:inherit}.rj-chip:hover{background:#fef2f2}
 .rj-edit{border:none;background:none;color:#64748b;font-size:12px;cursor:pointer;font-family:inherit}.rj-edit:hover{text-decoration:underline}
 .rj-show{margin-top:4px;font-size:11px;color:#b91c1c;background:#fef2f2;border-radius:6px;padding:2px 6px;max-width:150px;white-space:pre-wrap}
+.eh-search{position:relative;margin-bottom:10px}.eh-res{max-height:200px;overflow:auto;border-radius:8px;margin-top:4px}.eh-res:not(:empty){border:1px solid #e2e8f0}
+.eh-item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#fff;border:none;border-bottom:1px solid #f1f5f9;padding:8px 10px;cursor:pointer;font-family:inherit;font-size:13px}.eh-item:hover{background:#f0f7ff}
+.eh-head{font-size:15px;margin-bottom:8px}.eh-sum{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.9;margin-bottom:10px}.eh-k{display:inline-block;min-width:44px;color:#64748b;font-size:12px}.eh-late{color:#b91c1c;font-weight:600;margin-left:6px}
+.eh-tools{display:flex;gap:10px;align-items:center;margin-bottom:6px}.eh-tools .rt-check{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}.eh-list{max-height:48vh;overflow:auto}
+.eh-row{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9}.eh-t{flex:0 0 150px;font-size:12px;color:#475569}.eh-m{flex:1;min-width:0;font-size:13px;line-height:1.7}
 .bd-warn{background:#fee2e2!important;color:#b91c1c!important}
 .bd-bad .bd-nm{color:#b91c1c}.bd-iss{font-style:normal;font-size:10px;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:0 6px;margin-left:6px}
 .bd-opt{border:1px solid #cbd5e1;background:#fff;color:#475569;border-radius:999px;padding:1px 10px;font-size:11px;cursor:pointer;font-family:inherit}.bd-opt.on{background:#e0e7ff;border-color:#a5b4fc;color:#4338ca}
@@ -655,6 +660,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
       </div>
       <div class="rt-group rt-actions">
         <button type="button" class="btn btn-sm" onclick="openExportMenu(this)">⬇ 匯出 Excel</button>
+        <button type="button" class="btn btn-sm" onclick="openEqHistory()" title="選一項器材，看它什麼時候被誰借出、現在在誰手上">🔎 查器材借出時間</button>
         <button type="button" class="btn btn-sm" onclick="openTaskLookup()">🎬 任務場次查詢</button>
         <button type="button" class="btn btn-sm" onclick="openSemesterModal()">🗓 學期管理</button>
         <button type="button" class="btn btn-sm" onclick="openCategoryModal()">⚙️ 管理借用類別</button>
@@ -1227,6 +1233,14 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
   </div>
 </div>
 
+<div class="modal-bg" id="modal-eqhist">
+  <div class="modal" style="max-width:640px">
+    <h3>🔎 器材借出紀錄</h3>
+    <div class="eh-search"><input type="text" id="eh-q" placeholder="輸入器材名稱，點一下選擇…" oninput="ehSearch(this.value)" autocomplete="off"><div id="eh-res" class="eh-res"></div></div>
+    <div id="eh-body"></div>
+    <div class="modal-footer"><button type="button" class="btn" onclick="closeModal('modal-eqhist')">關閉</button></div>
+  </div>
+</div>
 <div class="modal-bg" id="modal-approve">
   <div class="modal">
     <h3>審核借用申請</h3>
@@ -3682,6 +3696,44 @@ async function addRecEq(eqId){
 
 // ═══ APPROVE ═══
 let approveTargetId=null;
+// ── 器材借出紀錄：選一項器材，看它被誰、什麼時候借走 ──
+let ehId='',ehScope='all',ehRej=false;
+function openEqHistory(id){
+  if(id)ehId=id;
+  document.getElementById('eh-q').value='';document.getElementById('eh-res').innerHTML='';
+  renderEqHist();openModal('modal-eqhist');
+  if(!ehId)setTimeout(()=>document.getElementById('eh-q').focus(),50);
+}
+function ehSearch(q){
+  q=(q||'').trim().toLowerCase();const box=document.getElementById('eh-res');
+  if(!q){box.innerHTML='';return;}
+  const list=equipment.filter(e=>(e.name+' '+(e.type||'')).toLowerCase().includes(q)).slice(0,30);
+  box.innerHTML=list.length?list.map(e=>`<button type="button" class="eh-item" onclick="ehPick('${escHtml(e.id)}')"><span class="bd-tag">${escHtml(bdRoleName(e))}</span><span>${escHtml(e.name)}</span></button>`).join(''):'<div class="text-muted" style="padding:8px 10px;font-size:12px">找不到符合的器材</div>';
+}
+function ehPick(id){ehId=id;document.getElementById('eh-q').value='';document.getElementById('eh-res').innerHTML='';renderEqHist();}
+function ehSet(k,v){if(k==='scope')ehScope=v;else ehRej=!!v;renderEqHist();}
+function ehGoRecord(name){closeModal('modal-eqhist');const s=document.getElementById('filter-search');if(s){s.value=name;}showPage('records');renderRecords();}
+function renderEqHist(){
+  const box=document.getElementById('eh-body');if(!box)return;
+  const eq=equipment.find(e=>e.id===ehId);
+  if(!eq){box.innerHTML='<div class="opt-empty" style="padding:18px">上面輸入器材名稱，選一項就會列出它的借出紀錄。</div>';return;}
+  const all=(records||[]).map(r=>{const it=(r.equipment||[]).find(x=>x.id===eq.id);return it?{r,cs:computeStatus(r),qty:+it.qty||1}:null;}).filter(Boolean);
+  const real=all.filter(x=>x.cs!=='rejected');
+  const live=real.filter(x=>['active','partial','overdue'].includes(x.cs)&&!x.r.isQuickMark);
+  const fut=real.filter(x=>x.cs==='future'||x.cs==='pending').sort((a,b)=>new Date(a.r.start)-new Date(b.r.start));
+  const usable=(eq.usableQty!=null?eq.usableQty:eq.qty);
+  let list=all.filter(x=>ehRej||x.cs!=='rejected');
+  if(ehScope==='now')list=list.filter(x=>['pending','future','active','partial','overdue'].includes(x.cs));
+  list.sort((a,b)=>new Date(b.r.start)-new Date(a.r.start));
+  const who=x=>escHtml(x.r.name||'')+(x.r.dept?`（${escHtml(x.r.dept)}）`:'');
+  const nowTxt=live.length?live.map(x=>`<b>${who(x)}</b> ×${x.qty}，預計 ${escHtml(fmtDate(x.r.end))} 歸還${x.cs==='overdue'?'<span class="eh-late">已逾期</span>':''}`).join('<br>'):'目前沒有被借出（在社辦）';
+  const nextTxt=fut.length?`${escHtml(fmtDate(fut[0].r.start))} 起，${who(fut[0])}${fut[0].cs==='pending'?'（審核中）':''}`:'目前沒有預約';
+  box.innerHTML=`<div class="eh-head"><b>${escHtml(eq.name)}</b><span class="text-muted">　擁有 ${eq.qty} 件・可用 ${usable} 件</span></div>
+    <div class="eh-sum"><div><span class="eh-k">現在</span>${nowTxt}</div><div><span class="eh-k">下一次</span>${nextTxt}</div><div><span class="eh-k">累計</span>借出 ${real.length} 次</div></div>
+    <div class="eh-tools"><select onchange="ehSet('scope',this.value)" style="width:auto"><option value="all" ${ehScope==='all'?'selected':''}>全部時間</option><option value="now" ${ehScope==='now'?'selected':''}>只看進行中／未來</option></select>
+      <label class="rt-check"><input type="checkbox" ${ehRej?'checked':''} onchange="ehSet('rej',this.checked)"> 含未通過</label><span class="text-muted" style="margin-left:auto;font-size:12px">共 ${list.length} 筆</span></div>
+    <div class="eh-list">${list.map(x=>`<div class="eh-row"><div class="eh-t">${escHtml(fmtDate(x.r.start))} → ${escHtml(fmtDate(x.r.end))}</div><div class="eh-m"><b>${who(x)}</b> ${catBadgeHtml(x.r.cat)} ×${x.qty} ${statusBadge(x.cs)}${x.r.isQuickMark?' <span class="badge" style="background:#f1f5f9;color:#475569">快速標記</span>':''}${x.r.taskName?`<span class="text-muted">　${escHtml(x.r.taskName)}</span>`:''}</div><button type="button" class="btn btn-sm" onclick="ehGoRecord('${escHtml((x.r.name||'').replace(/'/g,''))}')">到借用紀錄</button></div>`).join('')||'<div class="opt-empty" style="padding:14px">沒有符合的紀錄</div>'}</div>`;
+}
 // ── 練習借用審核：申請人的社內任務場次與是否符合兌換 ──
 function recMemberOf(r){
   if(!r)return null;
